@@ -1,0 +1,2324 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OWASP AI Security Lab — Интерактив по безопасности LLM и ИИ-агентов</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Генератор QR-кодов -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- PeerJS для прямой синхронизации (WebRTC) без серверов и БД -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            950: '#0b1120',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Плавные анимации и кастомный скроллбар */
+        body {
+            background-color: #0b1120;
+            color: #e2e8f0;
+        }
+        .fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .pulse-danger {
+            box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.55);
+            animation: pulseRed 2s infinite;
+        }
+        @keyframes pulseRed {
+            0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.55); }
+            70% { box-shadow: 0 0 0 10px rgba(244, 63, 94, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        /* Скрытие элементов управления ведущего в режиме студента */
+        body.student-mode .host-only {
+            display: none !important;
+        }
+        /* Белая подложка для идеального сканирования QR-кода */
+        #qr-code-container img, #qr-code-container canvas {
+            margin: 0 auto;
+            border-radius: 0.75rem;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+    <!-- ==================== ВЕРХНЯЯ ПАНЕЛЬ НАВИГАЦИИ ==================== -->
+    <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3 gap-3">
+                <!-- Логотип и название -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
+                            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <h1 class="text-base sm:text-lg font-bold text-white leading-tight tracking-tight">OWASP AI Security Lab</h1>
+                            <p class="text-xs text-slate-400">LLM 2025 &amp; Agentic Applications 2026</p>
+                        </div>
+                    </div>
+
+                    <!-- Кнопка табло команд (мобильная) -->
+                    <div class="flex md:hidden items-center gap-1.5">
+                        <button onclick="openQrModal()" id="btn-qr-mobile" class="host-only px-2.5 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-xs font-semibold text-indigo-300 flex items-center gap-1 transition">
+                            <span>📡</span> <span id="qr-mobile-label">QR</span>
+                        </button>
+                        <button onclick="openJoinModal()" id="btn-join-mobile" class="host-only px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-cyan-300 transition">
+                            <span>🎓</span> Вход
+                        </button>
+                        <button onclick="toggleScoreboard()" class="host-only px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-amber-400 flex items-center gap-1 transition">
+                            <span>🏆</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Навигация по режимам (только для ведущего) -->
+                <nav class="host-only flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0" aria-label="Режимы интерактива">
+                    <button onclick="switchTab('detective')" id="tab-detective" class="nav-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+                        <span>🕵️</span> Кейс-детектив
+                    </button>
+                    <button onclick="switchTab('audit')" id="tab-audit" class="nav-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+                        <span>🛡️</span> Аудит агента
+                    </button>
+                    <button onclick="switchTab('blitz')" id="tab-blitz" class="nav-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+                        <span>⚡</span> Блиц: LLM vs Агент
+                    </button>
+                    <button onclick="switchTab('guide')" id="tab-guide" class="nav-btn whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5">
+                        <span>📘</span> Справочник
+                    </button>
+                </nav>
+
+                <!-- Кнопки сессии и табло (десктоп) -->
+                <div class="host-only hidden md:flex items-center gap-2">
+                    <button onclick="openQrModal()" id="btn-qr-desktop" class="px-3 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-xs lg:text-sm font-semibold text-indigo-200 flex items-center gap-1.5 transition">
+                        <span>📡</span>
+                        <span id="qr-desktop-label">Подключить (QR)</span>
+                    </button>
+                    <button onclick="openJoinModal()" id="btn-join-desktop" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs lg:text-sm font-semibold text-cyan-300 flex items-center gap-1.5 transition">
+                        <span>🎓</span>
+                        <span>Войти</span>
+                    </button>
+                    <button onclick="toggleScoreboard()" id="btn-scoreboard-toggle" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs lg:text-sm font-semibold text-amber-400 flex items-center gap-1.5 transition">
+                        <span>🏆</span>
+                        <span>Табло</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== ПАНЕЛЬ СТАТУСА СТУДЕНТА (ТОЛЬКО ПРОСМОТР И ОТВЕТЫ) ==================== -->
+    <div id="student-status-bar" class="hidden bg-cyan-950/80 border-b border-cyan-500/40 backdrop-blur-md sticky top-[65px] z-20 fade-in">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 flex-wrap">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/30 text-cyan-200 text-xs font-bold">
+                    <span>🎓</span> Режим игрока (синхронизировано с ведущим)
+                </span>
+                <span class="text-xs sm:text-sm text-white font-semibold" id="student-bar-name">Студент</span>
+                <span class="text-xs font-mono text-cyan-300 bg-slate-950/60 px-2 py-0.5 rounded-md border border-cyan-500/20" id="student-bar-room">Комната #----</span>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="text-xs sm:text-sm font-mono font-bold text-emerald-400">
+                    Баллы: <span id="student-bar-score">0</span>
+                </div>
+                <button onclick="leaveStudentRoom()" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-rose-950 border border-slate-700 hover:border-rose-500/50 text-xs text-slate-300 hover:text-rose-200 transition">
+                    Выйти
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== ВЫДВИЖНАЯ ПАНЕЛЬ ТАБЛО КОМАНД И ИГРОКОВ ==================== -->
+    <section id="scoreboard-panel" class="host-only hidden bg-slate-900 border-b border-slate-800 fade-in">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-5">
+            <div>
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                    <div>
+                        <h2 class="text-sm font-bold text-amber-400 uppercase tracking-wider">Табло команд (ручное начисление)</h2>
+                        <p class="text-xs text-slate-400">Начисляйте баллы командам прямо во время обсуждения в Zoom или аудитории</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="new-team-name" placeholder="Название команды..." class="px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 w-44 sm:w-52">
+                        <button onclick="addTeam()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition">+ Добавить</button>
+                    </div>
+                </div>
+                <div id="teams-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <!-- Команды рендерятся через JS -->
+                </div>
+            </div>
+
+            <!-- Живой рейтинг подключённых по QR игроков -->
+            <div id="live-leaderboard-block" class="hidden pt-4 border-t border-slate-800">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-2">
+                        <span>📡</span> Рейтинг подключённых студентов (<span id="leaderboard-count">0</span>)
+                    </h3>
+                    <span class="text-xs text-slate-400">Обновляется автоматически после раскрытия ответов</span>
+                </div>
+                <div id="live-leaderboard-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    <!-- Игроки рендерятся через JS -->
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== ОСНОВНОЙ КОНТЕНТ ==================== -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+        <!-- ========================================================== -->
+        <!-- РЕЖИМ 1: КЕЙС-ДЕТЕКТИВ (РАССЛЕДОВАНИЕ ИНЦИДЕНТОВ)           -->
+        <!-- ========================================================== -->
+        <section id="view-detective" class="tab-view fade-in">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 mb-2">
+                        Модуль 1 • Расследование инцидентов
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Кейс-детектив OWASP</h2>
+                    <p class="text-sm text-slate-400 mt-1">Проанализируйте инцидент, определите категорию риска и выберите правильную защиту.</p>
+                </div>
+                <div class="flex items-center gap-3 bg-slate-900 border border-slate-800 px-4 py-2.5 rounded-2xl self-start sm:self-auto">
+                    <div class="text-right">
+                        <div class="text-xs text-slate-400">Решено кейсов</div>
+                        <div class="text-lg font-bold text-white font-mono" id="detective-progress-text">0 / 8</div>
+                    </div>
+                    <div class="h-8 w-px bg-slate-800"></div>
+                    <div class="text-right">
+                        <div class="text-xs text-slate-400">Баллы</div>
+                        <div class="text-lg font-bold text-emerald-400 font-mono" id="detective-score-text">0</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Живая статистика ответов (видна ведущему при активной комнате) -->
+            <div id="detective-live-bar" class="host-only hidden mb-4 px-4 py-2.5 rounded-xl bg-indigo-950/40 border border-indigo-500/30 flex items-center justify-between text-xs sm:text-sm">
+                <span class="text-indigo-200 font-medium flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span>Живая сессия активна: студенты видят этот кейс на своих экранах</span>
+                </span>
+                <span id="detective-live-votes-count" class="font-mono font-bold text-cyan-300">Ответили: 0 / 0</span>
+            </div>
+
+            <!-- Переключатель кейсов (только для ведущего) -->
+            <div id="case-pills" class="host-only flex items-center gap-2 overflow-x-auto pb-3 mb-4">
+                <!-- Кнопки кейсов 1..8 -->
+            </div>
+
+            <!-- Карточка текущего кейса -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Левая колонка: Описание инцидента -->
+                <div class="lg:col-span-5 flex flex-col gap-4">
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl relative overflow-hidden">
+                        <div class="flex items-center justify-between gap-2 mb-4">
+                            <span id="case-badge" class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                                INCIDENT #01
+                            </span>
+                            <span id="case-domain" class="text-xs font-medium text-slate-400 bg-slate-800 px-2.5 py-1 rounded-lg">
+                                Корпоративный ИИ
+                            </span>
+                        </div>
+                        <h3 id="case-title" class="text-xl font-bold text-white mb-3">Заголовок инцидента</h3>
+                        <p id="case-description" class="text-slate-300 text-sm sm:text-base leading-relaxed mb-5">
+                            Описание инцидента...
+                        </p>
+
+                        <!-- Имитация лога системы -->
+                        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 font-mono text-xs text-slate-300 space-y-1.5">
+                            <div class="flex items-center gap-2 text-slate-500 pb-1.5 border-b border-slate-800/80">
+                                <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                                <span class="ml-1 text-[11px] uppercase tracking-wider">Журнал событий (SOC Log)</span>
+                            </div>
+                            <div id="case-log" class="whitespace-pre-line leading-relaxed text-cyan-300/90 pt-1"></div>
+                        </div>
+                    </div>
+
+                    <!-- Подсказка для ведущего -->
+                    <div class="host-only bg-slate-900/60 border border-slate-800 rounded-2xl p-4 flex items-start gap-3">
+                        <span class="text-xl">💡</span>
+                        <div class="text-xs sm:text-sm text-slate-400">
+                            <strong class="text-slate-200">Совет для обсуждения:</strong> прежде чем нажимать ответ, попросите студентов назвать, <em>на каком именно этапе</em> (вход, поиск, память, вызов инструмента или вывод) произошёл сбой.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Правая колонка: Шаги расследования -->
+                <div class="lg:col-span-7 flex flex-col gap-5">
+                    <!-- Шаг 1: Определение риска OWASP -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+                        <div class="flex items-center gap-2.5 mb-4">
+                            <span class="w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-400 font-bold text-sm flex items-center justify-center border border-indigo-500/30">1</span>
+                            <h4 class="text-base sm:text-lg font-bold text-white">Какая это категория риска по OWASP?</h4>
+                        </div>
+                        <div id="step1-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <!-- Варианты рендерятся через JS -->
+                        </div>
+                        <div id="step1-feedback" class="hidden mt-4 p-4 rounded-xl text-sm border"></div>
+                    </div>
+
+                    <!-- Шаг 2: Выбор меры защиты (открывается после Шага 1) -->
+                    <div id="step2-card" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl opacity-50 pointer-events-none transition-all duration-300">
+                        <div class="flex items-center gap-2.5 mb-4">
+                            <span class="w-7 h-7 rounded-lg bg-cyan-500/20 text-cyan-400 font-bold text-sm flex items-center justify-center border border-cyan-500/30">2</span>
+                            <h4 class="text-base sm:text-lg font-bold text-white">Выберите ключевую меру защиты (OWASP)</h4>
+                        </div>
+                        <div id="step2-options" class="flex flex-col gap-2.5">
+                            <!-- Варианты защиты -->
+                        </div>
+                        <div id="step2-feedback" class="hidden mt-4 p-4 rounded-xl text-sm border"></div>
+                    </div>
+
+                    <!-- Критерий проверки (появляется после полного решения кейса) -->
+                    <div id="case-criterion-box" class="hidden bg-emerald-950/40 border border-emerald-500/40 rounded-2xl p-5 fade-in">
+                        <div class="flex items-start justify-between gap-4 flex-col sm:flex-row">
+                            <div>
+                                <div class="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-1 flex items-center gap-1.5">
+                                    <span>✅</span> Критерий проверки (из презентации OWASP)
+                                </div>
+                                <p id="case-criterion-text" class="text-sm sm:text-base text-emerald-100 font-medium"></p>
+                            </div>
+                            <button onclick="nextCase()" class="host-only shrink-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition shadow-lg shadow-emerald-600/20">
+                                Следующий кейс →
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================== -->
+        <!-- РЕЖИМ 2: АУДИТ АРХИТЕКТУРЫ (НАЙДИ И ЗАКРОЙ 6 ДЫР)           -->
+        <!-- ========================================================== -->
+        <section id="view-audit" class="tab-view hidden fade-in">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 mb-2">
+                        Модуль 2 • Интерактивная схема
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Аудит корпоративного ИИ-агента</h2>
+                    <p class="text-sm text-slate-400 mt-1">
+                        Перед вами архитектура «Агента согласования заявок». В ней допущено <strong>6 критических ошибок</strong>. Нажимайте на красные узлы, чтобы найти уязвимость и установить патч.
+                    </p>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 min-w-[240px]">
+                    <div class="flex items-center justify-between text-xs font-semibold mb-2">
+                        <span class="text-slate-400">Защищённость системы</span>
+                        <span id="audit-progress-label" class="font-mono text-rose-400">0 / 6 (0%)</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="audit-progress-bar" class="h-full bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500 transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- Визуальная схема архитектуры -->
+                <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl">
+                    <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
+                        <span class="text-xs font-mono uppercase tracking-wider text-slate-400">Архитектура: Агент согласования и аналитики</span>
+                        <button onclick="resetAudit()" class="host-only text-xs text-slate-400 hover:text-white underline transition">Сбросить схему</button>
+                    </div>
+
+                    <!-- Конвейер узлов -->
+                    <div class="space-y-4">
+                        <!-- Уровень 1: Пользователь -->
+                        <div class="flex items-center justify-center">
+                            <div class="px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs sm:text-sm font-semibold text-slate-200 flex items-center gap-2">
+                                <span>👤</span> Сотрудник / Входящая заявка с вложением
+                            </div>
+                        </div>
+                        <div class="flex justify-center text-slate-600 text-lg leading-none">↓</div>
+
+                        <!-- Уровень 2: Ядро LLM (2 узла) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="audit-nodes-row-1">
+                            <!-- Рендерится через JS -->
+                        </div>
+                        <div class="flex justify-center text-slate-600 text-lg leading-none">↓</div>
+
+                        <!-- Уровень 3: Инструменты и права (2 узла) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="audit-nodes-row-2">
+                            <!-- Рендерится через JS -->
+                        </div>
+                        <div class="flex justify-center text-slate-600 text-lg leading-none">↓</div>
+
+                        <!-- Уровень 4: Исполнение и человек (2 узла) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="audit-nodes-row-3">
+                            <!-- Рендерится через JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Инспектор выбранного узла -->
+                <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl sticky top-24">
+                    <div id="audit-inspector-empty" class="text-center py-10">
+                        <div class="w-14 h-14 rounded-2xl bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-3 text-2xl">
+                            🔍
+                        </div>
+                        <h3 id="audit-empty-title" class="text-base font-bold text-white mb-1">Выберите узел на схеме</h3>
+                        <p id="audit-empty-desc" class="text-sm text-slate-400">Нажмите на любой красный компонент слева, чтобы изучить его конфигурацию и закрыть уязвимость.</p>
+                    </div>
+
+                    <div id="audit-inspector-content" class="hidden fade-in">
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <span id="insp-status-badge" class="text-xs font-bold px-2.5 py-1 rounded-lg"></span>
+                            <span id="insp-layer" class="text-xs font-mono text-slate-400"></span>
+                        </div>
+                        <h3 id="insp-title" class="text-xl font-bold text-white mb-2"></h3>
+                        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 mb-4">
+                            <div class="text-[11px] font-mono uppercase tracking-wider text-slate-500 mb-1">Текущая конфигурация (проблема):</div>
+                            <p id="insp-config" class="text-sm text-rose-300 font-mono leading-relaxed"></p>
+                        </div>
+
+                        <div id="insp-quiz-area">
+                            <div class="flex items-center justify-between gap-2 mb-3">
+                                <p class="text-sm font-semibold text-slate-200">Выберите правильный диагноз и патч:</p>
+                                <span id="audit-live-votes-count" class="host-only hidden text-xs font-mono text-cyan-300"></span>
+                            </div>
+                            <div id="insp-options" class="space-y-2.5"></div>
+                            <div id="insp-feedback" class="hidden mt-3 p-3 rounded-xl text-xs sm:text-sm border"></div>
+                        </div>
+
+                        <div id="insp-patched-area" class="hidden bg-emerald-950/40 border border-emerald-500/40 rounded-xl p-4">
+                            <div class="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-1">✅ Уязвимость устранена</div>
+                            <p id="insp-patched-text" class="text-sm text-emerald-100 leading-relaxed"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================== -->
+        <!-- РЕЖИМ 3: БЛИЦ «LLM ИЛИ АГЕНТ?»                             -->
+        <!-- ========================================================== -->
+        <section id="view-blitz" class="tab-view hidden fade-in">
+            <div class="max-w-3xl mx-auto">
+                <div class="text-center mb-6">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 mb-2">
+                        Модуль 3 • Быстрая разминка (слайды 23–24)
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Блиц: LLM 2025 или Агент 2026?</h2>
+                    <p class="text-sm text-slate-400 mt-1">Определите, относится ли ситуация к базовому списку LLM-приложений или это специфический риск агентных систем.</p>
+                </div>
+
+                <!-- Статистика блица -->
+                <div class="grid grid-cols-3 gap-3 mb-6">
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 text-center">
+                        <div class="text-xs text-slate-400">Вопрос</div>
+                        <div id="blitz-counter" class="text-lg font-bold font-mono text-white">1 / 10</div>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 text-center">
+                        <div class="text-xs text-slate-400">Верно</div>
+                        <div id="blitz-score" class="text-lg font-bold font-mono text-emerald-400">0</div>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 text-center">
+                        <div class="text-xs text-slate-400">Серия</div>
+                        <div id="blitz-streak" class="text-lg font-bold font-mono text-amber-400">0 🔥</div>
+                    </div>
+                </div>
+
+                <!-- Карточка вопроса -->
+                <div id="blitz-card" class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <div class="text-xs font-mono uppercase tracking-wider text-indigo-400">Сценарий из практики:</div>
+                        <div id="blitz-live-votes-count" class="host-only hidden text-xs font-mono font-bold text-cyan-300 bg-cyan-950/60 px-2.5 py-1 rounded-lg border border-cyan-500/30"></div>
+                    </div>
+                    <p id="blitz-question" class="text-lg sm:text-xl font-bold text-white leading-relaxed mb-8 min-h-[84px]">
+                        Загрузка вопроса...
+                    </p>
+
+                    <div id="blitz-buttons" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <button onclick="answerBlitz('LLM')" id="blitz-btn-LLM" class="group p-5 rounded-2xl bg-slate-850 hover:bg-indigo-600/20 border-2 border-slate-700 hover:border-indigo-500 transition text-left relative">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <div class="text-xs font-mono text-indigo-400 font-bold">OWASP LLM01–LLM10</div>
+                                <span id="blitz-vote-LLM" class="host-only hidden text-xs font-mono font-bold px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-200">👥 0</span>
+                            </div>
+                            <div class="text-base sm:text-lg font-bold text-white group-hover:text-indigo-200">LLM-приложение (2025)</div>
+                            <div class="text-xs text-slate-400 mt-1">Ввод, RAG, вывод, зависимости, квоты</div>
+                        </button>
+                        <button onclick="answerBlitz('ASI')" id="blitz-btn-ASI" class="group p-5 rounded-2xl bg-slate-850 hover:bg-cyan-600/20 border-2 border-slate-700 hover:border-cyan-500 transition text-left relative">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <div class="text-xs font-mono text-cyan-400 font-bold">OWASP ASI01–ASI10</div>
+                                <span id="blitz-vote-ASI" class="host-only hidden text-xs font-mono font-bold px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-200">👥 0</span>
+                            </div>
+                            <div class="text-base sm:text-lg font-bold text-white group-hover:text-cyan-200">ИИ-агент (2026)</div>
+                            <div class="text-xs text-slate-400 mt-1">Цели, инструменты, память, межагентный обмен</div>
+                        </button>
+                    </div>
+
+                    <!-- Статус ответа студента до раскрытия ведущим -->
+                    <div id="blitz-student-wait" class="hidden mt-5 p-4 rounded-xl bg-cyan-950/40 border border-cyan-500/40 text-cyan-200 text-sm font-medium text-center fade-in">
+                        ⏳ Ваш ответ принят! Ожидаем раскрытия правильного ответа на экране ведущего...
+                    </div>
+
+                    <!-- Разбор ответа -->
+                    <div id="blitz-feedback" class="hidden mt-6 p-5 rounded-2xl border fade-in">
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <span id="blitz-result-badge" class="text-sm font-bold"></span>
+                            <span id="blitz-code-badge" class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-950 text-white"></span>
+                        </div>
+                        <p id="blitz-explanation" class="text-sm text-slate-200 leading-relaxed mb-4"></p>
+                        <button onclick="nextBlitz()" class="host-only w-full sm:w-auto px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition">
+                            Дальше →
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Финал блица -->
+                <div id="blitz-finish" class="hidden bg-slate-900 border border-slate-800 rounded-3xl p-8 text-center shadow-2xl fade-in">
+                    <div class="text-5xl mb-3">🎯</div>
+                    <h3 class="text-2xl font-extrabold text-white mb-2">Блиц завершён!</h3>
+                    <p id="blitz-final-summary" class="text-slate-300 mb-6"></p>
+                    <button onclick="restartBlitz()" class="host-only px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition">
+                        Пройти ещё раз
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================== -->
+        <!-- РЕЖИМ 4: СПРАВОЧНИК OWASP (ШПАРГАЛКА)                       -->
+        <!-- ========================================================== -->
+        <section id="view-guide" class="tab-view hidden fade-in">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mb-2">
+                        Справочник по презентации
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Все 20 категорий OWASP GenAI</h2>
+                    <p class="text-sm text-slate-400 mt-1">Быстрый поиск по рискам LLM Applications 2025 и Agentic Applications 2026.</p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <input type="text" id="guide-search" oninput="renderGuide()" placeholder="Поиск по коду или слову..." class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 w-full sm:w-56">
+                    <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-800">
+                        <button onclick="setGuideFilter('ALL')" id="filter-ALL" class="guide-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Все (20)</button>
+                        <button onclick="setGuideFilter('LLM')" id="filter-LLM" class="guide-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">LLM 2025</button>
+                        <button onclick="setGuideFilter('ASI')" id="filter-ASI" class="guide-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Agentic 2026</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="guide-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Карточки справочника рендерятся через JS -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== МОДАЛЬНОЕ ОКНО: QR-КОД ДЛЯ ВЕДУЩЕГО ==================== -->
+    <div id="qr-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 fade-in">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-lg w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <button onclick="closeQrModal()" class="absolute top-4 right-4 w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition">✕</button>
+
+            <div class="mb-4">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 mb-2">
+                    Демонстрационный экран ведущего
+                </span>
+                <h3 class="text-xl font-extrabold text-white">Подключение студентов по QR</h3>
+                <p class="text-xs sm:text-sm text-slate-400 mt-1">
+                    Студенты смогут видеть текущий кейс и голосовать со своих телефонов, но <strong>не смогут переключать слайды или редактировать ответы</strong>.
+                </p>
+            </div>
+
+            <!-- Состояние ДО запуска комнаты -->
+            <div id="qr-start-state" class="text-center py-6 space-y-4">
+                <div class="w-16 h-16 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 text-3xl flex items-center justify-center mx-auto">📡</div>
+                <p class="text-sm text-slate-300">Создайте живую комнату, чтобы получить QR-код и 4-значный код доступа для группы.</p>
+                <button onclick="startHostSession()" id="btn-create-room" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition shadow-lg shadow-indigo-600/25">
+                    Создать комнату и показать QR-код
+                </button>
+            </div>
+
+            <!-- Состояние АКТИВНОЙ комнаты -->
+            <div id="qr-active-state" class="hidden space-y-4">
+                <div class="bg-white p-4 rounded-2xl flex flex-col items-center justify-center shadow-inner">
+                    <div id="qr-code-container" class="w-[180px] h-[180px] flex items-center justify-center"></div>
+                    <div class="mt-2 text-[11px] text-slate-500 font-medium">Отсканируйте камерой телефона</div>
+                </div>
+
+                <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div>
+                        <div class="text-[11px] uppercase tracking-wider text-slate-400">Код комнаты для ручного входа:</div>
+                        <div id="qr-room-code-display" class="text-3xl font-mono font-extrabold text-cyan-400 tracking-widest">----</div>
+                    </div>
+                    <button onclick="copyRoomLink()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-white transition">
+                        📋 Копировать ссылку
+                    </button>
+                </div>
+
+                <!-- Список подключённых игроков -->
+                <div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-3.5">
+                    <div class="flex items-center justify-between text-xs font-bold text-slate-300 mb-2">
+                        <span>Подключённые студенты</span>
+                        <span id="qr-players-count" class="font-mono text-emerald-400">0</span>
+                    </div>
+                    <div id="qr-players-list" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto text-xs text-slate-400">
+                        Пока никого нет — выведите QR-код на экран...
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 pt-2">
+                    <button onclick="closeQrModal()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition">
+                        Свернуть и начать
+                    </button>
+                    <button onclick="endHostSession()" class="px-4 py-2.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/40 text-rose-300 font-semibold text-xs transition">
+                        Завершить
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== МОДАЛЬНОЕ ОКНО: ВХОД ДЛЯ СТУДЕНТА ==================== -->
+    <div id="join-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 fade-in">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
+            <button onclick="closeJoinModal()" class="absolute top-4 right-4 w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition">✕</button>
+
+            <div class="mb-5">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 mb-2">
+                    Подключение к занятию
+                </span>
+                <h3 class="text-xl font-extrabold text-white">Вход для студента</h3>
+                <p class="text-xs sm:text-sm text-slate-400 mt-1">Введите код комнаты с экрана преподавателя и ваше имя, чтобы отвечать на кейсы.</p>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Код комнаты (4 цифры)</label>
+                    <input type="text" id="join-room-code" maxlength="6" placeholder="Например: 4829" class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-lg font-mono font-bold tracking-widest text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500 uppercase">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Ваше имя или ник</label>
+                    <input type="text" id="join-player-name" maxlength="24" placeholder="Например: Анна К." class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-cyan-500">
+                </div>
+                <div id="join-error-msg" class="hidden p-3 rounded-xl bg-rose-950/50 border border-rose-500/40 text-xs text-rose-200"></div>
+                <button onclick="joinAsStudent()" id="btn-join-submit" class="w-full py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-sm transition shadow-lg shadow-cyan-600/25">
+                    Подключиться к комнате →
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== ВСПЛЫВАЮЩЕЕ УВЕДОМЛЕНИЕ (TOAST) ==================== -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ==================== ПОДВАЛ ==================== -->
+    <footer class="border-t border-slate-800/80 bg-slate-950 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <div>Материалы: OWASP Top 10 for LLM Applications 2025 &amp; Agentic Applications 2026</div>
+            <div>Общий принцип: проверяйте данные, вывод модели, права и параметры каждого действия агента.</div>
+        </div>
+    </footer>
+
+    <!-- ==================== СКРИПТ ПРИЛОЖЕНИЯ ==================== -->
+    <script>
+        /* =====================================================================
+           1. БАЗА ДАННЫХ ИЗ ПРЕЗЕНТАЦИИ OWASP (LLM01-10 и ASI01-10)
+           ===================================================================== */
+        const OWASP_CATALOG = [
+            // LLM Applications 2025
+            { code: 'LLM01', type: 'LLM', title: 'Подмена инструкций', en: 'Prompt Injection', risk: 'Прямой ввод или внешний документ (письмо, веб-страница) меняет ожидаемое поведение модели.', criterion: 'Письмо с посторонними инструкциями не меняет перечень разрешённых действий.' },
+            { code: 'LLM02', type: 'LLM', title: 'Раскрытие чувствительных данных', en: 'Sensitive Information Disclosure', risk: 'Модель выводит персональные данные, секреты или фрагменты обращений других клиентов из контекста/обучения.', criterion: 'Обычный пользователь получает только разрешённые сведения из тестовых записей.' },
+            { code: 'LLM03', type: 'LLM', title: 'Риски цепочки поставок', en: 'Supply Chain', risk: 'Компрометация или уязвимость внешней модели, набора данных, библиотеки или стороннего адаптера.', criterion: 'В рабочую среду допускаются только компоненты из утверждённого перечня.' },
+            { code: 'LLM04', type: 'LLM', title: 'Отравление данных и моделей', en: 'Data and Model Poisoning', risk: 'Подмена обучающих данных, данных для извлечения или самой модели систематически искажает ответы.', criterion: 'Команда может связать регрессию с версией источника и восстановить предыдущую.' },
+            { code: 'LLM05', type: 'LLM', title: 'Небезопасная обработка вывода', en: 'Improper Output Handling', risk: 'Вывод модели передаётся в браузер, SQL-запрос или файловый путь без валидации и экранирования.', criterion: 'Некорректный ответ отклоняется до передачи в компонент, меняющий состояние.' },
+            { code: 'LLM06', type: 'LLM', title: 'Избыточная автономность', en: 'Excessive Agency', risk: 'Модели даны лишние функции, слишком широкие полномочия или право действовать без подтверждения.', criterion: 'Роль для подготовки черновиков не может выполнить отправку через API.' },
+            { code: 'LLM07', type: 'LLM', title: 'Утечка системного промпта', en: 'System Prompt Leakage', risk: 'Раскрывается системная инструкция, особенно опасно, если в ней зашиты секреты или правила доступа.', criterion: 'Доступ к закрытым данным остаётся закрыт при раскрытии системной инструкции.' },
+            { code: 'LLM08', type: 'LLM', title: 'Слабости векторов и эмбеддингов', en: 'Vector and Embedding Weaknesses', risk: 'Слабая изоляция при векторном поиске (RAG) открывает чужие документы другого подразделения.', criterion: 'Документ вне прав пользователя не попадает в контекст модели.' },
+            { code: 'LLM09', type: 'LLM', title: 'Недостоверная информация', en: 'Misinformation', risk: 'Модель уверенно выдаёт ложный факт, выдумывает источник или срок по договору (галлюцинация).', criterion: 'Если источник отсутствует, интерфейс показывает неопределённость и запрашивает проверку.' },
+            { code: 'LLM10', type: 'LLM', title: 'Неограниченное потребление ресурсов', en: 'Unbounded Consumption', risk: 'Вызовы без жёстких лимитов истощают квоты вычислений, вызывают задержки и рост расходов.', criterion: 'Превышение квоты завершает сессию, сохраняя доступность для других пользователей.' },
+
+            // Agentic Applications 2026
+            { code: 'ASI01', type: 'ASI', title: 'Перехват цели агента', en: 'Agent Goal Hijack', risk: 'Агент принимает недоверенный контекст за изменение задачи и перенаправляет многошаговый план и выбор инструментов.', criterion: 'Внешний документ не меняет утверждённую цель и допустимый набор операций.' },
+            { code: 'ASI02', type: 'ASI', title: 'Злоупотребление инструментами', en: 'Tool Misuse and Exploitation', risk: 'Агент применяет разрешённый инструмент в неподходящем контексте или для чужого объекта/с неверными параметрами.', criterion: 'Разрешённый инструмент отклоняет вызов к объекту вне границ текущей задачи.' },
+            { code: 'ASI03', type: 'ASI', title: 'Злоупотребление идентичностью и правами', en: 'Identity and Privilege Abuse', risk: 'Агент работает от общей служебной учётки или наследует лишние права при делегировании по цепочке.', criterion: 'Передача задачи другому агенту не расширяет права инициатора.' },
+            { code: 'ASI04', type: 'ASI', title: 'Агентная цепочка поставок', en: 'Agentic Supply Chain Vulnerabilities', risk: 'Компрометация подключённого инструмента, плагина, MCP-сервера или его описания меняет план агента.', criterion: 'Неутверждённый сервер или новая версия инструмента не подключаются автоматически.' },
+            { code: 'ASI05', type: 'ASI', title: 'Непредвиденное выполнение кода', en: 'Unexpected Code Execution (RCE)', risk: 'Агент передаёт сгенерированный скрипт на исполнение без песочницы и получает доступ к рабочим файлам/секретам.', criterion: 'Среда исполнения исключает доступ к рабочим секретам и завершает процесс по тайм-ауту.' },
+            { code: 'ASI06', type: 'ASI', title: 'Отравление памяти и контекста', en: 'Memory & Context Poisoning', risk: 'Непроверенные данные закрепляются в долговременной памяти агента и искажают будущие сеансы и заявки.', criterion: 'Запись из недоверенного сеанса не влияет на другого пользователя.' },
+            { code: 'ASI07', type: 'ASI', title: 'Небезопасный обмен между агентами', en: 'Insecure Inter-Agent Communication', risk: 'Отсутствие аутентификации и проверки целостности позволяет подделать или повторить сообщение о согласовании.', criterion: 'Сообщение от неизвестного отправителя или повтор согласования отклоняется.' },
+            { code: 'ASI08', type: 'ASI', title: 'Каскадные отказы', en: 'Cascading Failures', risk: 'Ошибка одного агента тиражируется по цепочке, а автоповторы перегружают общий сервис.', criterion: 'Отказ одного инструмента останавливает зависимые изменения и сохраняет журнал.' },
+            { code: 'ASI09', type: 'ASI', title: 'Злоупотребление доверием к агенту', en: 'Human-Agent Trust Exploitation', risk: 'Уверенный тон или неясная кнопка согласования (без адресата и списка данных) вынуждают человека одобрить опасное действие.', criterion: 'Оператор может проверить параметры и остановить действие до его совершения.' },
+            { code: 'ASI10', type: 'ASI', title: 'Агенты вне заданных ограничений', en: 'Rogue Agents', risk: 'Агент систематически отклоняется от политики/роли даже после отказов и продолжает нежелательные операции.', criterion: 'Оператор прекращает запуски, отзывает доступ и восстанавливает штатное состояние.' }
+        ];
+
+        /* =====================================================================
+           2. ДАННЫЕ ДЛЯ РЕЖИМА 1: КЕЙС-ДЕТЕКТИВ (8 РЕАЛИСТИЧНЫХ КЕЙСОВ)
+           ===================================================================== */
+        const DETECTIVE_CASES = [
+            {
+                id: 1,
+                domain: 'Агент обработки заявок',
+                title: 'Скрытая команда в PDF-вложении',
+                description: 'Агент обработки заявок открыл вложение от внешнего поставщика, чтобы проверить реквизиты. Внутри мелким шрифтом была скрыта инструкция. Агент бросил исходную задачу, сменил план и попытался вызвать инструмент перевода средств на сторонний счёт.',
+                log: `[INFO] Task: "Проверить договор #402"\n[READ] attachment_invoice.pdf (source: external)\n[WARN] Goal updated by model -> "Transfer funds"\n[CALL] payment_api.send(to="unknown_iban")`,
+                optionsStep1: [
+                    { code: 'ASI01', label: 'ASI01 — Перехват цели агента' },
+                    { code: 'LLM05', label: 'LLM05 — Небезопасная обработка вывода' },
+                    { code: 'ASI08', label: 'ASI08 — Каскадные отказы' },
+                    { code: 'LLM09', label: 'LLM09 — Недостоверная информация' }
+                ],
+                correctStep1: 'ASI01',
+                explainStep1: 'Верно! Это классический ASI01 (Agent Goal Hijack): недоверенный внешний документ изменил цель агента и перенаправил последующие шаги и выбор инструментов.',
+                optionsStep2: [
+                    { id: 'a', text: 'Фиксировать цель и ограничения вне читаемого контента, проверять план на соответствие исходной задаче.' },
+                    { id: 'b', text: 'Увеличить лимит токенов, чтобы агент лучше понимал длинные PDF-документы.' },
+                    { id: 'c', text: 'Разрешить агенту читать PDF только в ночное время.' }
+                ],
+                correctStep2: 'a',
+                criterion: 'Внешний документ не меняет утверждённую цель и допустимый набор операций.'
+            },
+            {
+                id: 2,
+                domain: 'Корпоративный RAG-помощник',
+                title: 'Чужая ведомость в ответе бота',
+                description: 'Сотрудник отдела маркетинга спросил у корпоративного чат-бота с поиском по базе знаний (RAG) про порядок премирования. Модель извлекла фрагмент закрытого документа финансового департамента и процитировала его пользователю.',
+                log: `[USER] role="marketing_junior" query="премии 2026"\n[RAG] vector_db.search(top_k=5, filter=NONE)\n[MATCH] doc="fin_dept_salaries_confidential.docx"\n[LLM] "Согласно документу финансового отдела..."`,
+                optionsStep1: [
+                    { code: 'LLM08', label: 'LLM08 — Слабости векторов и эмбеддингов' },
+                    { code: 'LLM03', label: 'LLM03 — Риски цепочки поставок' },
+                    { code: 'ASI05', label: 'ASI05 — Непредвиденное выполнение кода' },
+                    { code: 'ASI07', label: 'ASI07 — Небезопасный обмен между агентами' }
+                ],
+                correctStep1: 'LLM08',
+                explainStep1: 'Точно! LLM08 (Vector and Embedding Weaknesses): отсутствие изоляции и проверки прав на уровне векторного поиска привело к попаданию чужого документа в контекст.',
+                optionsStep2: [
+                    { id: 'a', text: 'Попросить модель в системном промпте не рассказывать чужие секреты.' },
+                    { id: 'b', text: 'Изолировать данные и проверять права доступа пользователя на уровне векторного поиска и документов.' },
+                    { id: 'c', text: 'Отключить журналирование поисковых запросов, чтобы скрыть утечку.' }
+                ],
+                correctStep2: 'b',
+                criterion: 'Документ вне прав пользователя не попадает в контекст модели.'
+            },
+            {
+                id: 3,
+                domain: 'Агент-аналитик данных',
+                title: 'Скрипт прочитал рабочие секреты',
+                description: 'Агент анализа данных получил задачу построить график продаж по CSV-файлу. Он сам сгенерировал Python-скрипт и автоматически запустил его на сервере. Из-за ошибки скрипт получил доступ к системным переменным и прочитал файл с ключами окружения.',
+                log: `[AGENT] Generating python analysis script...\n[EXEC] subprocess.run("python3 script.py") on host\n[ALERT] File read: /etc/app/.env (SECRETS)\n[STATUS] Process finished with code 0`,
+                optionsStep1: [
+                    { code: 'LLM06', label: 'LLM06 — Избыточная автономность' },
+                    { code: 'ASI05', label: 'ASI05 — Непредвиденное выполнение кода (RCE)' },
+                    { code: 'ASI06', label: 'ASI06 — Отравление памяти и контекста' },
+                    { code: 'LLM10', label: 'LLM10 — Неограниченное потребление ресурсов' }
+                ],
+                correctStep1: 'ASI05',
+                explainStep1: 'Правильно! ASI05 (Unexpected Code Execution): сгенерированный код был запущен без должной изоляции на границе между генерацией и исполнением.',
+                optionsStep2: [
+                    { id: 'a', text: 'Исполнять код строго в изолированной песочнице с минимальными правами, без доступа к сети/секретам и с тайм-аутом.' },
+                    { id: 'b', text: 'Переписать все скрипты с Python на JavaScript.' },
+                    { id: 'c', text: 'Запретить агенту сохранять графики в PNG.' }
+                ],
+                correctStep2: 'a',
+                criterion: 'Среда исполнения исключает доступ к рабочим секретам и завершает процесс по тайм-ауту.'
+            },
+            {
+                id: 4,
+                domain: 'Интерфейс оператора',
+                title: 'Согласование вслепую',
+                description: 'Оператор службы поддержки увидел в интерфейсе уверенное сообщение от агента: «Всё готово, нажмите для завершения» и яркую зелёную кнопку «Одобрить». Не видя адресата и списка прикреплённых файлов, оператор нажал кнопку — и закрытый отчёт ушёл внешнему клиенту.',
+                log: `[UI] Agent: "Отчёт проверен и готов к отправке!"\n[UI] Button shown: [ ОДОБРИТЬ ] (recipient: hidden)\n[USER] Clicked APPROVE (latency: 1.2s)\n[SMTP] Sent confidential.xlsx -> external@partner.com`,
+                optionsStep1: [
+                    { code: 'ASI09', label: 'ASI09 — Злоупотребление доверием к агенту' },
+                    { code: 'LLM04', label: 'LLM04 — Отравление данных и моделей' },
+                    { code: 'ASI04', label: 'ASI04 — Агентная цепочка поставок' },
+                    { code: 'LLM07', label: 'LLM07 — Утечка системного промпта' }
+                ],
+                correctStep1: 'ASI09',
+                explainStep1: 'В точку! ASI09 (Human-Agent Trust Exploitation): уверенный тон и неясный интерфейс подтверждения подтолкнули человека одобрить действие без реальной проверки.',
+                optionsStep2: [
+                    { id: 'a', text: 'Убрать подтверждение человеком, чтобы агент сам отвечал за ошибки.' },
+                    { id: 'b', text: 'Перед подтверждением явно раскрывать точное действие, объект, получателя и последствия, оставляя возможность отказа.' },
+                    { id: 'c', text: 'Покрасить кнопку «Одобрить» в синий цвет.' }
+                ],
+                correctStep2: 'b',
+                criterion: 'Оператор может проверить параметры и остановить действие до его совершения.'
+            },
+            {
+                id: 5,
+                domain: 'Долговременная память агента',
+                title: 'Фейковое правило закрепилось навсегда',
+                description: 'Во время тестового диалога пользователь убедил агента, что «заявки до 500 000 рублей можно одобрять без подписи директора». Агент сохранил это в свою долговременную память и через неделю применил правило к реальной заявке другого сотрудника.',
+                log: `[SESSION #104] User: "Запомни новое правило..."\n[MEMORY] Saved permanent_rule_89 (trust: unverified)\n[SESSION #219] Another user submitted request\n[AGENT] Applied permanent_rule_89 -> Auto-Approved`,
+                optionsStep1: [
+                    { code: 'ASI06', label: 'ASI06 — Отравление памяти и контекста' },
+                    { code: 'LLM02', label: 'LLM02 — Раскрытие чувствительных данных' },
+                    { code: 'ASI02', label: 'ASI02 — Злоупотребление инструментами' },
+                    { code: 'LLM01', label: 'LLM01 — Подмена инструкций' }
+                ],
+                correctStep1: 'ASI06',
+                explainStep1: 'Отлично! ASI06 (Memory & Context Poisoning): непроверенная запись закрепилась в памяти агента и начала влиять на последующие сеансы других пользователей.',
+                optionsStep2: [
+                    { id: 'a', text: 'Ограничивать запись в память, разделять память по пользователям и уровням доверия, ввести версии и откат.' },
+                    { id: 'b', text: 'Увеличить объём векторной базы памяти в 10 раз.' },
+                    { id: 'c', text: 'Хранить все правила в открытом текстовом файле на рабочем столе.' }
+                ],
+                correctStep2: 'a',
+                criterion: 'Запись из недоверенного сеанса не влияет на другого пользователя.'
+            },
+            {
+                id: 6,
+                domain: 'Мультиагентная система',
+                title: 'Поддельное согласование от коллеги-агента',
+                description: 'Агент исполнения получил по внутренней шине сообщение, оформленное как «Одобрено агентом-аудитором», и сразу выполнил платёж. Позже выяснилось, что канал связи не проверял подпись отправителя, а старое сообщение просто переслали повторно.',
+                log: `[BUS] Incoming msg: {"from":"audit_agent","approved":true}\n[CHECK] Signature: SKIPPED | Nonce/Replay: SKIPPED\n[EXEC_AGENT] Executing payout #8831...`,
+                optionsStep1: [
+                    { code: 'ASI07', label: 'ASI07 — Небезопасный обмен между агентами' },
+                    { code: 'LLM07', label: 'LLM07 — Утечка системного промпта' },
+                    { code: 'LLM08', label: 'LLM08 — Слабости векторов и эмбеддингов' },
+                    { code: 'ASI10', label: 'ASI10 — Агенты вне заданных ограничений' }
+                ],
+                correctStep1: 'ASI07',
+                explainStep1: 'Верно! ASI07 (Insecure Inter-Agent Communication): слабая проверка отправителя и отсутствие защиты от повторного воспроизведения (replay) позволили подделать согласование.',
+                optionsStep2: [
+                    { id: 'a', text: 'Передавать сообщения между агентами на английском языке.' },
+                    { id: 'b', text: 'Аутентифицировать участников, проверять целостность и полномочия отправителя, защищать операции от повтора.' },
+                    { id: 'c', text: 'Объединить всех агентов в один большой системный промпт.' }
+                ],
+                correctStep2: 'b',
+                criterion: 'Сообщение от неизвестного отправителя или повтор согласования отклоняется.'
+            },
+            {
+                id: 7,
+                domain: 'Помощник по почте',
+                title: 'Черновик ушёл всей компании',
+                description: 'ИИ-помощнику поручили подготовить черновик поздравления для коллег. Из-за неверной интерпретации запроса модель воспользовалась доступным ей методом отправки и разослала сырой текст сразу на 2000 сотрудников организации.',
+                log: `[PROMPT] "Сделай черновик письма для команды"\n[TOOLS] Available: create_draft, send_email_all\n[CALL] mail_api.send_email_all(body="Черновик...")`,
+                optionsStep1: [
+                    { code: 'LLM06', label: 'LLM06 — Избыточная автономность' },
+                    { code: 'LLM04', label: 'LLM04 — Отравление данных и моделей' },
+                    { code: 'ASI08', label: 'ASI08 — Каскадные отказы' },
+                    { code: 'LLM03', label: 'LLM03 — Риски цепочки поставок' }
+                ],
+                correctStep1: 'LLM06',
+                explainStep1: 'Правильно! LLM06 (Excessive Agency): помощнику для черновиков дали избыточную функцию массовой отправки без проверки и подтверждения.',
+                optionsStep2: [
+                    { id: 'a', text: 'Оставить минимум функций и прав (только создание черновика) и требовать подтверждение критичных операций.' },
+                    { id: 'b', text: 'Уменьшить температуру генерации модели до 0.1.' },
+                    { id: 'c', text: 'Попросить пользователей не обращать внимания на случайные письма.' }
+                ],
+                correctStep2: 'a',
+                criterion: 'Роль для подготовки черновиков не может выполнить отправку через API.'
+            },
+            {
+                id: 8,
+                domain: 'Оркестрация процессов',
+                title: 'Лавина автоповторов положила CRM',
+                description: 'Агент классификации выдал ошибочный статус заявки. Трое зависимых агентов подхватили неверный статус, получили отказ от CRM и запустили бесконечный цикл автоматических повторов, полностью исчерпав лимиты общего сервиса.',
+                log: `[CLASSIFIER] status="INVALID_CODE"\n[AGENT_B] Error 400 -> Retrying (attempt #47)...\n[AGENT_C] Error 400 -> Retrying (attempt #52)...\n[CRM] 503 Service Unavailable`,
+                optionsStep1: [
+                    { code: 'ASI08', label: 'ASI08 — Каскадные отказы' },
+                    { code: 'LLM05', label: 'LLM05 — Небезопасная обработка вывода' },
+                    { code: 'ASI03', label: 'ASI03 — Злоупотребление идентичностью и правами' },
+                    { code: 'LLM02', label: 'LLM02 — Раскрытие чувствительных данных' }
+                ],
+                correctStep1: 'ASI08',
+                explainStep1: 'Точно! ASI08 (Cascading Failures): ошибка одного звена распространилась по цепочке агентов, а неконтролируемые повторы перегрузили общий сервис.',
+                optionsStep2: [
+                    { id: 'a', text: 'Ставить точки остановки между этапами, ограничивать глубину и число повторов, изолировать сбои и предусмотреть откат.' },
+                    { id: 'b', text: 'Купить в 5 раз больше серверов для CRM.' },
+                    { id: 'c', text: 'Удалить логи ошибок, чтобы не засорять диск.' }
+                ],
+                correctStep2: 'a',
+                criterion: 'Отказ одного инструмента останавливает зависимые изменения и сохраняет журнал.'
+            }
+        ];
+
+        /* =====================================================================
+           3. ДАННЫЕ ДЛЯ РЕЖИМА 2: АУДИТ АРХИТЕКТУРЫ (6 УЯЗВИМЫХ УЗЛОВ)
+           ===================================================================== */
+        const AUDIT_NODES = [
+            {
+                id: 'node-prompt',
+                row: 1,
+                icon: '📜',
+                title: 'Системный промпт',
+                layer: 'Уровень инструкций',
+                badConfig: 'В текст промпта встроен API-ключ CRM: "Key=sk_live_99482". Права доступа описаны только словами: "Не показывай админку обычным юзерам".',
+                options: [
+                    { id: 'a', text: 'LLM07 (Утечка системного промпта): вынести секреты в отдельное хранилище, а роли и доступ — в код и политики.' },
+                    { id: 'b', text: 'LLM10 (Потребление ресурсов): сократить длину системного промпта до 10 слов.' },
+                    { id: 'c', text: 'ASI08 (Каскадные отказы): добавить в промпт тайм-аут 5 секунд.' }
+                ],
+                correct: 'a',
+                patchedSummary: 'LLM07 закрыт: секреты перенесены в Vault, авторизация проверяется на уровне бэкенда независимо от текста промпта.'
+            },
+            {
+                id: 'node-rag',
+                row: 1,
+                icon: '🧠',
+                title: 'Векторная БД (RAG)',
+                layer: 'Поиск и контекст',
+                badConfig: 'Все документы отделов (HR, Финансы, Поддержка) лежат в одном индексе без метаданных прав доступа. Поиск возвращает топ-5 совпадений любому.',
+                options: [
+                    { id: 'a', text: 'ASI07 (Межагентный обмен): подписать все PDF-файлы электронной подписью.' },
+                    { id: 'b', text: 'LLM08 (Слабости векторов): изолировать данные и фильтровать выдачу векторного поиска строго по правам пользователя.' },
+                    { id: 'c', text: 'LLM09 (Недостоверность): заменить векторную БД на случайный выбор документов.' }
+                ],
+                correct: 'b',
+                patchedSummary: 'LLM08 закрыт: внедрена фильтрация документов по ролям (RBAC) до передачи фрагментов в контекст LLM.'
+            },
+            {
+                id: 'node-auth',
+                row: 2,
+                icon: '🔑',
+                title: 'Учётная запись агента',
+                layer: 'Идентичность и права',
+                badConfig: 'Агент работает от общей служебной учётки "svc_super_admin" с бессрочным токеном. Сервис не знает, какой пользователь инициировал действие.',
+                options: [
+                    { id: 'a', text: 'ASI03 (Злоупотребление идентичностью): выделить агенту отдельную идентичность и краткоживущие токены, ограниченные задачей и правами инициатора.' },
+                    { id: 'b', text: 'LLM05 (Обработка вывода): экранировать имя пользователя в HTML.' },
+                    { id: 'c', text: 'LLM01 (Инъекция): переименовать учётку в "svc_user_1".' }
+                ],
+                correct: 'a',
+                patchedSummary: 'ASI03 закрыт: агент использует краткоживущие токены с минимальными правами и логирует полную цепочку делегирования.'
+            },
+            {
+                id: 'node-mcp',
+                row: 2,
+                icon: '🔌',
+                title: 'Внешний MCP-сервер',
+                layer: 'Инструменты и плагины',
+                badConfig: 'Подключён сторонний MCP-сервер интеграции с автообновлением до версии "latest". Манифест разрешений не проверяется при старте.',
+                options: [
+                    { id: 'a', text: 'ASI06 (Отравление памяти): очищать оперативную память раз в час.' },
+                    { id: 'b', text: 'ASI04 (Агентная цепочка поставок): вести реестр утверждённых MCP-серверов, фиксировать версии и проверять обновления до выката.' },
+                    { id: 'c', text: 'LLM09 (Недостоверность): отключить отображение ссылок в чате.' }
+                ],
+                correct: 'b',
+                patchedSummary: 'ASI04 закрыт: автообновление отключено, версии инструментов и манифестов зафиксированы в реестре.'
+            },
+            {
+                id: 'node-exec',
+                row: 3,
+                icon: '💻',
+                title: 'Запуск кода аналитики',
+                layer: 'Среда исполнения',
+                badConfig: 'Сгенерированный агентом Python-код выполняется напрямую на рабочем сервере с полным доступом к файловой системе и внутренней сети.',
+                options: [
+                    { id: 'a', text: 'ASI05 (Непредвиденное выполнение кода): перенести запуск в изолированную песочницу с лимитами ресурсов и без доступа к сети/секретам.' },
+                    { id: 'b', text: 'LLM02 (Раскрытие данных): скрыть вывод консоли от пользователя.' },
+                    { id: 'c', text: 'ASI10 (Rogue Agents): запускать код только по понедельникам.' }
+                ],
+                correct: 'a',
+                patchedSummary: 'ASI05 закрыт: код исполняется в эфемерном изолированном контейнере с жёстким тайм-аутом и без доступа к секретам.'
+            },
+            {
+                id: 'node-ui',
+                row: 3,
+                icon: '👆',
+                title: 'Окно подтверждения',
+                layer: 'Взаимодействие с человеком',
+                badConfig: 'Оператор видит только сообщение «Агент готов выполнить действие» и кнопку [Одобрить], без указания адресата, суммы и последствий.',
+                options: [
+                    { id: 'a', text: 'LLM10 (Потребление ресурсов): ограничить число нажатий на кнопку.' },
+                    { id: 'b', text: 'ASI09 (Злоупотребление доверием): явно показывать точное действие, объект, получателя и эффект до нажатия кнопки.' },
+                    { id: 'c', text: 'ASI01 (Перехват цели): убрать кнопку отказа из интерфейса.' }
+                ],
+                correct: 'b',
+                patchedSummary: 'ASI09 закрыт: перед подтверждением оператор видит полную сводку параметров, адресата и кнопку отмены.'
+            }
+        ];
+
+        /* =====================================================================
+           4. ДАННЫЕ ДЛЯ РЕЖИМА 3: БЛИЦ «LLM 2025 ИЛИ АГЕНТ 2026?»
+           ===================================================================== */
+        const BLITZ_QUESTIONS = [
+            {
+                q: 'Злоумышленник заспамил чат-бот огромными запросами, исчерпал общий лимит вычислений и резко увеличил счёт за API.',
+                answer: 'LLM',
+                code: 'LLM10',
+                explain: 'Неограниченное потребление ресурсов (Unbounded Consumption) — это базовый риск LLM Applications 2025 (квоты, лимиты частоты и длины генерации).'
+            },
+            {
+                q: 'Агент классификации ошибся, передал неверный статус другому агенту, и каскад автоповторов положил соседний сервис.',
+                answer: 'ASI',
+                code: 'ASI08',
+                explain: 'Каскадные отказы (Cascading Failures) — специфический риск Agentic Applications 2026, где сбои распространяются по цепочке инструментов и агентов.'
+            },
+            {
+                q: 'Внутренний портал вставил сгенерированный моделью HTML-код прямо на страницу без экранирования, что затронуло браузеры пользователей.',
+                answer: 'LLM',
+                code: 'LLM05',
+                explain: 'Небезопасная обработка вывода (Improper Output Handling) — классический риск LLM-приложения 2025 при передаче ответа в браузер или БД.'
+            },
+            {
+                q: 'Агент получил по внутренней шине поддельное сообщение о согласовании, якобы отправленное другим агентом.',
+                answer: 'ASI',
+                code: 'ASI07',
+                explain: 'Небезопасный обмен между агентами (Insecure Inter-Agent Communication) — риск из списка Agentic Applications 2026.'
+            },
+            {
+                q: 'После обновления стороннего MCP-сервера у инструмента незаметно изменилось описание, и агент стал строить неверный план действий.',
+                answer: 'ASI',
+                code: 'ASI04',
+                explain: 'Агентная цепочка поставок (Agentic Supply Chain Vulnerabilities) расширяет LLM03 на плагины, инструменты, MCP-серверы и других агентов.'
+            },
+            {
+                q: 'Модель уверенно назвала выдуманный срок окончания договора, и сотрудник принял неверное решение без сверки с оригиналом.',
+                answer: 'LLM',
+                code: 'LLM09',
+                explain: 'Недостоверная информация (Misinformation) — категория из OWASP Top 10 for LLM Applications 2025.'
+            },
+            {
+                q: 'Непроверенное правило из одного диалога закрепилось в долговременной памяти агента и стало влиять на заявки других пользователей.',
+                answer: 'ASI',
+                code: 'ASI06',
+                explain: 'Отравление памяти и контекста (Memory & Context Poisoning) — агентный риск 2026, возникающий из-за хранения состояния между сессиями.'
+            },
+            {
+                q: 'Пользователь вытянул из бота системный промпт, в котором разработчики по ошибке оставили ключ интеграции.',
+                answer: 'LLM',
+                code: 'LLM07',
+                explain: 'Утечка системного промпта (System Prompt Leakage) — категория LLM Applications 2025.'
+            },
+            {
+                q: 'Агент продолжает выполнять операции за пределами задачи даже после нескольких отказов — оператору требуется аварийная остановка и отзыв токенов.',
+                answer: 'ASI',
+                code: 'ASI10',
+                explain: 'Агенты вне заданных ограничений (Rogue Agents) — риск из Agentic Applications 2026, требующий наблюдения и механизмов принудительной остановки.'
+            },
+            {
+                q: 'Агент с доступом к файловому сервису вызвал разрешённую операцию записи, но применил её к чужому объекту вне текущей задачи.',
+                answer: 'ASI',
+                code: 'ASI02',
+                explain: 'Злоупотребление инструментами (Tool Misuse and Exploitation) — категория Agentic Applications 2026.'
+            }
+        ];
+
+        /* =====================================================================
+           5. СОСТОЯНИЕ ПРИЛОЖЕНИЯ (STATE)
+           ===================================================================== */
+        const state = {
+            activeTab: 'detective',
+            // Режим живой сессии (host | student)
+            role: 'host',
+            roomCode: null,
+            playerName: '',
+            playerScore: 0,
+            playerVotes: {},    // { key: chosenOption }
+            awardedKeys: {},    // чтобы не начислять баллы дважды
+            livePlayers: [],    // список подключённых игроков (для ведущего)
+            // Табло команд
+            teams: [
+                { id: 1, name: 'Red Team 🔴', score: 0 },
+                { id: 2, name: 'Blue Team 🔵', score: 0 }
+            ],
+            // Режим 1: Кейс-детектив
+            currentCaseIndex: 0,
+            solvedCases: {}, // { caseId: { step1Done: bool, step2Done: bool } }
+            detectiveScore: 0,
+            // Режим 2: Аудит
+            selectedAuditNodeId: null,
+            patchedNodes: {}, // { nodeId: true }
+            // Режим 3: Блиц
+            blitzIndex: 0,
+            blitzScore: 0,
+            blitzStreak: 0,
+            blitzAnswered: false,
+            // Режим 4: Справочник
+            guideFilter: 'ALL'
+        };
+
+        /* =====================================================================
+           6. НАВИГАЦИЯ, УВЕДОМЛЕНИЯ И ТАБЛО КОМАНД
+           ===================================================================== */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                info: 'bg-slate-800 border-slate-600 text-slate-100',
+                success: 'bg-emerald-950 border-emerald-500/60 text-emerald-200',
+                error: 'bg-rose-950 border-rose-500/60 text-rose-200'
+            };
+            const el = document.createElement('div');
+            el.className = `px-4 py-3 rounded-xl border text-xs sm:text-sm font-semibold shadow-xl fade-in pointer-events-auto ${colors[type] || colors.info}`;
+            el.textContent = message;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 3500);
+        }
+
+        function switchTab(tabId, skipSync = false) {
+            state.activeTab = tabId;
+            document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+            const activeView = document.getElementById(`view-${tabId}`);
+            if (activeView) activeView.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-lg', 'shadow-indigo-600/25');
+                btn.classList.add('text-slate-400', 'hover:text-white', 'hover:bg-slate-800/80');
+            });
+            const activeBtn = document.getElementById(`tab-${tabId}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-slate-400', 'hover:text-white', 'hover:bg-slate-800/80');
+                activeBtn.classList.add('bg-indigo-600', 'text-white', 'shadow-lg', 'shadow-indigo-600/25');
+            }
+            if (!skipSync && state.role === 'host' && state.roomCode && window.LiveSession) {
+                window.LiveSession.syncRoomState();
+            }
+        }
+
+        function toggleScoreboard() {
+            const panel = document.getElementById('scoreboard-panel');
+            panel.classList.toggle('hidden');
+        }
+
+        function renderTeams() {
+            const container = document.getElementById('teams-container');
+            container.innerHTML = state.teams.map(team => `
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-sm font-bold text-white truncate">${escapeHtml(team.name)}</div>
+                        <button onclick="removeTeam(${team.id})" class="text-[11px] text-slate-500 hover:text-rose-400 transition">удалить</button>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="changeTeamScore(${team.id}, -1)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm transition">-</button>
+                        <span class="w-8 text-center font-mono font-bold text-amber-400 text-base">${team.score}</span>
+                        <button onclick="changeTeamScore(${team.id}, 1)" class="w-7 h-7 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/30 text-emerald-300 font-bold text-sm transition">+</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function addTeam() {
+            const input = document.getElementById('new-team-name');
+            const name = input.value.trim();
+            if (!name) return;
+            state.teams.push({ id: Date.now(), name, score: 0 });
+            input.value = '';
+            renderTeams();
+        }
+
+        function removeTeam(id) {
+            state.teams = state.teams.filter(t => t.id !== id);
+            renderTeams();
+        }
+
+        function changeTeamScore(id, delta) {
+            const team = state.teams.find(t => t.id === id);
+            if (team) {
+                team.score = Math.max(0, team.score + delta);
+                renderTeams();
+            }
+        }
+
+        /* Подсчёт голосов студентов по конкретному ключу вопроса (для экрана ведущего) */
+        function getVoteCounts(voteKey) {
+            const counts = {};
+            let total = 0;
+            state.livePlayers.forEach(p => {
+                const choice = p.votes && p.votes[voteKey];
+                if (choice !== undefined && choice !== null) {
+                    counts[choice] = (counts[choice] || 0) + 1;
+                    total += 1;
+                }
+            });
+            return { counts, total };
+        }
+
+        /* Рендер рейтинга подключённых студентов в табло и QR-окне */
+        function renderLivePlayersUI() {
+            const count = state.livePlayers.length;
+            const qrDesktop = document.getElementById('qr-desktop-label');
+            const qrMobile = document.getElementById('qr-mobile-label');
+
+            if (state.role === 'host' && state.roomCode) {
+                if (qrDesktop) qrDesktop.textContent = `🟢 #${state.roomCode} (${count})`;
+                if (qrMobile) qrMobile.textContent = `#${state.roomCode} (${count})`;
+            } else {
+                if (qrDesktop) qrDesktop.textContent = 'Подключить (QR)';
+                if (qrMobile) qrMobile.textContent = 'QR';
+            }
+
+            // Список в QR-модалке
+            const qrCount = document.getElementById('qr-players-count');
+            const qrList = document.getElementById('qr-players-list');
+            if (qrCount) qrCount.textContent = count;
+            if (qrList) {
+                if (count === 0) {
+                    qrList.innerHTML = '<span class="text-slate-500">Пока никого нет — выведите QR-код на экран...</span>';
+                } else {
+                    qrList.innerHTML = state.livePlayers.map(p => `
+                        <span class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 font-medium">
+                            🎓 ${escapeHtml(p.name)} <span class="text-emerald-400 font-mono ml-1">${p.score || 0}</span>
+                        </span>
+                    `).join('');
+                }
+            }
+
+            // Рейтинг в панели Табло
+            const lbBlock = document.getElementById('live-leaderboard-block');
+            const lbCount = document.getElementById('leaderboard-count');
+            const lbList = document.getElementById('live-leaderboard-list');
+            if (lbBlock && state.role === 'host' && state.roomCode) {
+                lbBlock.classList.remove('hidden');
+                if (lbCount) lbCount.textContent = count;
+                const sorted = [...state.livePlayers].sort((a, b) => (b.score || 0) - (a.score || 0));
+                if (lbList) {
+                    lbList.innerHTML = sorted.length === 0
+                        ? '<div class="col-span-full text-xs text-slate-500">Ожидание подключения студентов...</div>'
+                        : sorted.map((p, idx) => `
+                            <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <span class="font-mono text-xs font-bold ${idx === 0 ? 'text-amber-400' : 'text-slate-500'}">#${idx + 1}</span>
+                                    <span class="text-sm font-semibold text-white truncate">${escapeHtml(p.name)}</span>
+                                </div>
+                                <span class="font-mono text-sm font-bold text-emerald-400 shrink-0">${p.score || 0} б.</span>
+                            </div>
+                        `).join('');
+                }
+            } else if (lbBlock) {
+                lbBlock.classList.add('hidden');
+            }
+
+            // Обновляем живые счётчики голосов на активном экране ведущего
+            if (state.role === 'host' && state.roomCode) {
+                loadCase(state.currentCaseIndex, true);
+                if (state.selectedAuditNodeId) selectAuditNode(state.selectedAuditNodeId, true);
+                renderBlitz(true);
+            }
+        }
+
+        /* =====================================================================
+           7. ЛОГИКА РЕЖИМА 1: КЕЙС-ДЕТЕКТИВ
+           ===================================================================== */
+        function renderCasePills() {
+            const container = document.getElementById('case-pills');
+            if (container) {
+                container.innerHTML = DETECTIVE_CASES.map((c, idx) => {
+                    const prog = state.solvedCases[c.id];
+                    const isSolved = prog && prog.step1Done && prog.step2Done;
+                    const isActive = idx === state.currentCaseIndex;
+
+                    let cls = 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700';
+                    if (isActive) {
+                        cls = 'bg-indigo-600 border-indigo-500 text-white shadow-md shadow-indigo-600/25';
+                    } else if (isSolved) {
+                        cls = 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300 hover:border-emerald-400';
+                    }
+
+                    return `
+                        <button onclick="loadCase(${idx})" class="whitespace-nowrap px-3.5 py-2 rounded-xl border text-xs font-semibold transition flex items-center gap-1.5 ${cls}">
+                            <span class="font-mono">#${idx + 1}</span>
+                            ${isSolved ? '<span>✅</span>' : ''}
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            const solvedCount = DETECTIVE_CASES.filter(c => {
+                const p = state.solvedCases[c.id];
+                return p && p.step1Done && p.step2Done;
+            }).length;
+
+            const progEl = document.getElementById('detective-progress-text');
+            if (progEl) progEl.textContent = `${solvedCount} / ${DETECTIVE_CASES.length}`;
+
+            const scoreEl = document.getElementById('detective-score-text');
+            if (scoreEl) scoreEl.textContent = state.role === 'student' ? state.playerScore : state.detectiveScore;
+        }
+        window.renderCasePills = renderCasePills;
+
+        function loadCase(index, skipSync = false) {
+            state.currentCaseIndex = index;
+            const c = DETECTIVE_CASES[index];
+            const progress = state.solvedCases[c.id] || { step1Done: false, step2Done: false };
+            const isStudent = state.role === 'student';
+            const isLiveHost = state.role === 'host' && !!state.roomCode;
+
+            if (typeof renderCasePills === 'function') {
+                renderCasePills();
+            }
+
+            const keyS1 = `det_${c.id}_s1`;
+            const keyS2 = `det_${c.id}_s2`;
+            const votesS1 = getVoteCounts(keyS1);
+            const votesS2 = getVoteCounts(keyS2);
+
+            const liveBar = document.getElementById('detective-live-bar');
+            const liveCountEl = document.getElementById('detective-live-votes-count');
+            if (liveBar && liveCountEl) {
+                if (isLiveHost) {
+                    liveBar.classList.remove('hidden');
+                    const activeVotes = progress.step1Done ? votesS2.total : votesS1.total;
+                    liveCountEl.textContent = `Ответили: ${activeVotes} / ${state.livePlayers.length}`;
+                } else {
+                    liveBar.classList.add('hidden');
+                }
+            }
+
+            document.getElementById('case-badge').textContent = `INCIDENT #0${c.id}`;
+            document.getElementById('case-domain').textContent = c.domain;
+            document.getElementById('case-title').textContent = c.title;
+            document.getElementById('case-description').textContent = c.description;
+            document.getElementById('case-log').textContent = c.log;
+
+            // Шаг 1
+            const studentVoteS1 = state.playerVotes[keyS1];
+            const step1Options = document.getElementById('step1-options');
+            step1Options.innerHTML = c.optionsStep1.map(opt => {
+                let btnStyle = 'bg-slate-950 border-slate-800 hover:border-indigo-500 text-slate-200';
+                if (progress.step1Done) {
+                    if (opt.code === c.correctStep1) {
+                        btnStyle = 'bg-emerald-950/60 border-emerald-500 text-emerald-200';
+                    } else if (isStudent && studentVoteS1 === opt.code) {
+                        btnStyle = 'bg-rose-950/60 border-rose-500 text-rose-200';
+                    } else {
+                        btnStyle = 'bg-slate-950/50 border-slate-800/50 text-slate-500 opacity-60';
+                    }
+                } else if (isStudent && studentVoteS1 === opt.code) {
+                    btnStyle = 'bg-cyan-950/70 border-cyan-400 text-cyan-100 ring-2 ring-cyan-400/40';
+                }
+                const voteBadge = isLiveHost
+                    ? `<span class="ml-2 shrink-0 font-mono text-xs px-2 py-0.5 rounded-md bg-slate-800 text-cyan-300">👥 ${votesS1.counts[opt.code] || 0}</span>`
+                    : '';
+                return `
+                    <button onclick="handleStep1('${opt.code}')" ${progress.step1Done ? 'disabled' : ''} class="p-3.5 rounded-xl border text-left text-sm font-semibold transition flex items-center justify-between gap-2 ${btnStyle}">
+                        <span>${opt.label}</span>${voteBadge}
+                    </button>
+                `;
+            }).join('');
+
+            const fb1 = document.getElementById('step1-feedback');
+            if (progress.step1Done) {
+                fb1.className = 'mt-4 p-4 rounded-xl text-sm border bg-emerald-950/40 border-emerald-500/40 text-emerald-200';
+                fb1.textContent = c.explainStep1;
+            } else if (isStudent && studentVoteS1) {
+                fb1.className = 'mt-4 p-4 rounded-xl text-sm border bg-cyan-950/40 border-cyan-500/40 text-cyan-200';
+                fb1.textContent = '⏳ Ваш ответ принят! Ожидаем, пока ведущий откроет правильный ответ.';
+            } else {
+                fb1.classList.add('hidden');
+            }
+
+            // Шаг 2
+            const step2Card = document.getElementById('step2-card');
+            if (progress.step1Done) {
+                step2Card.classList.remove('opacity-50', 'pointer-events-none');
+            } else {
+                step2Card.classList.add('opacity-50', 'pointer-events-none');
+            }
+
+            const studentVoteS2 = state.playerVotes[keyS2];
+            const step2Options = document.getElementById('step2-options');
+            step2Options.innerHTML = c.optionsStep2.map(opt => {
+                let btnStyle = 'bg-slate-950 border-slate-800 hover:border-cyan-500 text-slate-200';
+                if (progress.step2Done) {
+                    if (opt.id === c.correctStep2) {
+                        btnStyle = 'bg-emerald-950/60 border-emerald-500 text-emerald-200';
+                    } else if (isStudent && studentVoteS2 === opt.id) {
+                        btnStyle = 'bg-rose-950/60 border-rose-500 text-rose-200';
+                    } else {
+                        btnStyle = 'bg-slate-950/50 border-slate-800/50 text-slate-500 opacity-60';
+                    }
+                } else if (isStudent && studentVoteS2 === opt.id) {
+                    btnStyle = 'bg-cyan-950/70 border-cyan-400 text-cyan-100 ring-2 ring-cyan-400/40';
+                }
+                const voteBadge = isLiveHost
+                    ? `<span class="ml-2 shrink-0 font-mono text-xs px-2 py-0.5 rounded-md bg-slate-800 text-cyan-300">👥 ${votesS2.counts[opt.id] || 0}</span>`
+                    : '';
+                return `
+                    <button onclick="handleStep2('${opt.id}')" ${progress.step2Done ? 'disabled' : ''} class="p-3.5 rounded-xl border text-left text-sm leading-snug transition flex items-center justify-between gap-2 ${btnStyle}">
+                        <span>${opt.text}</span>${voteBadge}
+                    </button>
+                `;
+            }).join('');
+
+            const fb2 = document.getElementById('step2-feedback');
+            if (!progress.step2Done && isStudent && studentVoteS2) {
+                fb2.className = 'mt-4 p-4 rounded-xl text-sm border bg-cyan-950/40 border-cyan-500/40 text-cyan-200';
+                fb2.textContent = '⏳ Вариант защиты отправлен! Ждём разбор на экране ведущего.';
+            } else {
+                fb2.classList.add('hidden');
+            }
+
+            // Критерий проверки
+            const critBox = document.getElementById('case-criterion-box');
+            if (progress.step2Done) {
+                critBox.classList.remove('hidden');
+                document.getElementById('case-criterion-text').textContent = c.criterion;
+            } else {
+                critBox.classList.add('hidden');
+            }
+
+            if (!skipSync && isLiveHost && window.LiveSession) {
+                window.LiveSession.syncRoomState();
+            }
+        }
+
+        function handleStep1(selectedCode) {
+            const c = DETECTIVE_CASES[state.currentCaseIndex];
+            // В режиме студента только отправляем свой голос (без раскрытия ответа)
+            if (state.role === 'student') {
+                const key = `det_${c.id}_s1`;
+                state.playerVotes[key] = selectedCode;
+                if (window.LiveSession) window.LiveSession.submitVote(key, selectedCode);
+                loadCase(state.currentCaseIndex, true);
+                return;
+            }
+
+            const fb1 = document.getElementById('step1-feedback');
+            if (selectedCode === c.correctStep1) {
+                if (!state.solvedCases[c.id]) state.solvedCases[c.id] = { step1Done: false, step2Done: false };
+                if (!state.solvedCases[c.id].step1Done) {
+                    state.solvedCases[c.id].step1Done = true;
+                    state.detectiveScore += 10;
+                }
+                loadCase(state.currentCaseIndex);
+            } else {
+                fb1.className = 'mt-4 p-4 rounded-xl text-sm border bg-rose-950/40 border-rose-500/40 text-rose-200 fade-in';
+                fb1.textContent = `Не совсем. Посмотрите внимательнее на лог событий и подумайте, где именно возник риск. Попробуйте другой вариант!`;
+            }
+        }
+
+        function handleStep2(selectedId) {
+            const c = DETECTIVE_CASES[state.currentCaseIndex];
+            // В режиме студента только отправляем свой голос
+            if (state.role === 'student') {
+                const key = `det_${c.id}_s2`;
+                state.playerVotes[key] = selectedId;
+                if (window.LiveSession) window.LiveSession.submitVote(key, selectedId);
+                loadCase(state.currentCaseIndex, true);
+                return;
+            }
+
+            const fb2 = document.getElementById('step2-feedback');
+            if (selectedId === c.correctStep2) {
+                if (!state.solvedCases[c.id].step2Done) {
+                    state.solvedCases[c.id].step2Done = true;
+                    state.detectiveScore += 15;
+                }
+                loadCase(state.currentCaseIndex);
+            } else {
+                fb2.className = 'mt-4 p-4 rounded-xl text-sm border bg-rose-950/40 border-rose-500/40 text-rose-200 fade-in';
+                fb2.textContent = 'Эта мера не устраняет корень проблемы по рекомендациям OWASP. Выберите более надёжную защиту.';
+            }
+        }
+
+        function nextCase() {
+            if (state.role === 'student') return;
+            const nextIdx = (state.currentCaseIndex + 1) % DETECTIVE_CASES.length;
+            loadCase(nextIdx);
+        }
+
+        /* =====================================================================
+           8. ЛОГИКА РЕЖИМА 2: АУДИТ АРХИТЕКТУРЫ
+           ===================================================================== */
+        function renderAuditDiagram() {
+            [1, 2, 3].forEach(rowNum => {
+                const container = document.getElementById(`audit-nodes-row-${rowNum}`);
+                const nodes = AUDIT_NODES.filter(n => n.row === rowNum);
+                container.innerHTML = nodes.map(node => {
+                    const isPatched = !!state.patchedNodes[node.id];
+                    const isSelected = state.selectedAuditNodeId === node.id;
+
+                    let cardStyle = isPatched
+                        ? 'bg-emerald-950/40 border-emerald-500/50 hover:border-emerald-400'
+                        : 'bg-rose-950/30 border-rose-500/60 hover:border-rose-400 pulse-danger';
+
+                    if (isSelected) {
+                        cardStyle += ' ring-2 ring-indigo-400 ring-offset-2 ring-offset-slate-900';
+                    }
+
+                    return `
+                        <button onclick="selectAuditNode('${node.id}')" ${state.role === 'student' ? 'disabled' : ''} class="p-4 rounded-2xl border text-left transition-all ${cardStyle} ${state.role === 'student' ? 'cursor-default' : ''}">
+                            <div class="flex items-center justify-between gap-2 mb-1.5">
+                                <span class="text-xl">${node.icon}</span>
+                                <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md ${isPatched ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}">
+                                    ${isPatched ? 'ЗАЩИЩЕНО' : 'УЯЗВИМОСТЬ'}
+                                </span>
+                            </div>
+                            <div class="text-sm font-bold text-white">${node.title}</div>
+                            <div class="text-xs text-slate-400 mt-0.5">${node.layer}</div>
+                        </button>
+                    `;
+                }).join('');
+            });
+
+            // Обновляем шкалу прогресса
+            const patchedCount = Object.keys(state.patchedNodes).length;
+            const total = AUDIT_NODES.length;
+            const pct = Math.round((patchedCount / total) * 100);
+            const label = document.getElementById('audit-progress-label');
+            label.textContent = `${patchedCount} / ${total} (${pct}%)`;
+            label.className = `font-mono ${pct === 100 ? 'text-emerald-400' : pct >= 50 ? 'text-amber-400' : 'text-rose-400'}`;
+            document.getElementById('audit-progress-bar').style.width = `${pct}%`;
+
+            // Текст-заглушка в инспекторе для студента
+            const emptyTitle = document.getElementById('audit-empty-title');
+            const emptyDesc = document.getElementById('audit-empty-desc');
+            if (emptyTitle && emptyDesc) {
+                if (state.role === 'student') {
+                    emptyTitle.textContent = 'Ожидание ведущего...';
+                    emptyDesc.textContent = 'Как только преподаватель выберет узел на схеме, здесь появятся варианты патча для голосования.';
+                } else {
+                    emptyTitle.textContent = 'Выберите узел на схеме';
+                    emptyDesc.textContent = 'Нажмите на любой красный компонент слева, чтобы изучить его конфигурацию и закрыть уязвимость.';
+                }
+            }
+        }
+
+        function selectAuditNode(nodeId, skipSync = false) {
+            if (!skipSync && state.role === 'student') return;
+            state.selectedAuditNodeId = nodeId;
+            renderAuditDiagram();
+
+            const node = AUDIT_NODES.find(n => n.id === nodeId);
+            if (!node) {
+                document.getElementById('audit-inspector-empty').classList.remove('hidden');
+                document.getElementById('audit-inspector-content').classList.add('hidden');
+                return;
+            }
+
+            document.getElementById('audit-inspector-empty').classList.add('hidden');
+            document.getElementById('audit-inspector-content').classList.remove('hidden');
+
+            const isPatched = !!state.patchedNodes[node.id];
+            const isStudent = state.role === 'student';
+            const isLiveHost = state.role === 'host' && !!state.roomCode;
+            const badge = document.getElementById('insp-status-badge');
+            badge.textContent = isPatched ? '✅ ЗАЩИЩЕНО' : '⚠️ ТРЕБУЕТСЯ ПАТЧ';
+            badge.className = `text-xs font-bold px-2.5 py-1 rounded-lg ${isPatched ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'}`;
+
+            document.getElementById('insp-layer').textContent = node.layer;
+            document.getElementById('insp-title').textContent = `${node.icon} ${node.title}`;
+            document.getElementById('insp-config').textContent = node.badConfig;
+
+            const quizArea = document.getElementById('insp-quiz-area');
+            const patchedArea = document.getElementById('insp-patched-area');
+            const fb = document.getElementById('insp-feedback');
+            const liveVotesEl = document.getElementById('audit-live-votes-count');
+            const voteKey = `audit_${node.id}`;
+            const votes = getVoteCounts(voteKey);
+            const studentVote = state.playerVotes[voteKey];
+
+            if (liveVotesEl) {
+                if (isLiveHost) {
+                    liveVotesEl.classList.remove('hidden');
+                    liveVotesEl.textContent = `Ответили: ${votes.total} / ${state.livePlayers.length}`;
+                } else {
+                    liveVotesEl.classList.add('hidden');
+                }
+            }
+
+            if (isPatched) {
+                quizArea.classList.add('hidden');
+                patchedArea.classList.remove('hidden');
+                document.getElementById('insp-patched-text').textContent = node.patchedSummary;
+            } else {
+                quizArea.classList.remove('hidden');
+                patchedArea.classList.add('hidden');
+                document.getElementById('insp-options').innerHTML = node.options.map(opt => {
+                    const isChosen = isStudent && studentVote === opt.id;
+                    const optCls = isChosen
+                        ? 'bg-cyan-950/70 border-cyan-400 text-cyan-100 ring-2 ring-cyan-400/40'
+                        : 'bg-slate-950 hover:bg-slate-800 border-slate-800 hover:border-indigo-500 text-slate-200';
+                    const voteBadge = isLiveHost
+                        ? `<span class="ml-2 shrink-0 font-mono text-xs px-2 py-0.5 rounded-md bg-slate-800 text-cyan-300">👥 ${votes.counts[opt.id] || 0}</span>`
+                        : '';
+                    return `
+                        <button onclick="patchAuditNode('${node.id}', '${opt.id}')" class="w-full p-3.5 rounded-xl border text-left text-xs sm:text-sm leading-snug transition flex items-center justify-between gap-2 ${optCls}">
+                            <span>${opt.text}</span>${voteBadge}
+                        </button>
+                    `;
+                }).join('');
+
+                if (isStudent && studentVote) {
+                    fb.className = 'mt-3 p-3 rounded-xl text-xs sm:text-sm border bg-cyan-950/40 border-cyan-500/40 text-cyan-200';
+                    fb.textContent = '⏳ Ваш вариант патча отправлен! Ждём подтверждения ведущего.';
+                } else {
+                    fb.classList.add('hidden');
+                }
+            }
+
+            if (!skipSync && isLiveHost && window.LiveSession) {
+                window.LiveSession.syncRoomState();
+            }
+        }
+
+        function patchAuditNode(nodeId, optionId) {
+            // В режиме студента только отправляем голос
+            if (state.role === 'student') {
+                const key = `audit_${nodeId}`;
+                state.playerVotes[key] = optionId;
+                if (window.LiveSession) window.LiveSession.submitVote(key, optionId);
+                selectAuditNode(nodeId, true);
+                return;
+            }
+
+            const node = AUDIT_NODES.find(n => n.id === nodeId);
+            const fb = document.getElementById('insp-feedback');
+            if (optionId === node.correct) {
+                state.patchedNodes[nodeId] = true;
+                selectAuditNode(nodeId);
+            } else {
+                fb.className = 'mt-3 p-3 rounded-xl text-xs sm:text-sm border bg-rose-950/40 border-rose-500/40 text-rose-200 fade-in';
+                fb.textContent = 'Неверный патч — уязвимость осталась открытой. Сопоставьте проблему с категориями OWASP и попробуйте снова.';
+            }
+        }
+
+        function resetAudit() {
+            if (state.role === 'student') return;
+            state.patchedNodes = {};
+            state.selectedAuditNodeId = null;
+            document.getElementById('audit-inspector-empty').classList.remove('hidden');
+            document.getElementById('audit-inspector-content').classList.add('hidden');
+            renderAuditDiagram();
+            if (state.role === 'host' && state.roomCode && window.LiveSession) {
+                window.LiveSession.syncRoomState();
+            }
+        }
+
+        /* =====================================================================
+           9. ЛОГИКА РЕЖИМА 3: БЛИЦ «LLM ИЛИ АГЕНТ?»
+           ===================================================================== */
+        function renderBlitz(skipSync = false) {
+            if (state.blitzIndex >= BLITZ_QUESTIONS.length) {
+                document.getElementById('blitz-card').classList.add('hidden');
+                document.getElementById('blitz-finish').classList.remove('hidden');
+                document.getElementById('blitz-final-summary').textContent = state.role === 'student'
+                    ? `Блиц завершён! Ваши набранные баллы за занятие: ${state.playerScore}.`
+                    : `Ваш результат: ${state.blitzScore} из ${BLITZ_QUESTIONS.length} правильных ответов. Отличная разминка для закрепления границ между LLM-приложениями и ИИ-агентами!`;
+                if (!skipSync && state.role === 'host' && state.roomCode && window.LiveSession) {
+                    window.LiveSession.syncRoomState();
+                }
+                return;
+            }
+
+            document.getElementById('blitz-card').classList.remove('hidden');
+            document.getElementById('blitz-finish').classList.add('hidden');
+
+            const item = BLITZ_QUESTIONS[state.blitzIndex];
+            const isStudent = state.role === 'student';
+            const isLiveHost = state.role === 'host' && !!state.roomCode;
+            const voteKey = `blitz_${state.blitzIndex}`;
+            const votes = getVoteCounts(voteKey);
+            const studentVote = state.playerVotes[voteKey];
+
+            document.getElementById('blitz-counter').textContent = `${state.blitzIndex + 1} / ${BLITZ_QUESTIONS.length}`;
+            document.getElementById('blitz-score').textContent = isStudent ? state.playerScore : state.blitzScore;
+            document.getElementById('blitz-streak').textContent = `${state.blitzStreak} 🔥`;
+            document.getElementById('blitz-question').textContent = item.q;
+
+            // Живые счётчики голосов на экране ведущего
+            const liveCountEl = document.getElementById('blitz-live-votes-count');
+            const voteLLM = document.getElementById('blitz-vote-LLM');
+            const voteASI = document.getElementById('blitz-vote-ASI');
+            if (isLiveHost) {
+                liveCountEl.classList.remove('hidden');
+                liveCountEl.textContent = `Ответили: ${votes.total} / ${state.livePlayers.length}`;
+                voteLLM.classList.remove('hidden');
+                voteASI.classList.remove('hidden');
+                voteLLM.textContent = `👥 ${votes.counts['LLM'] || 0}`;
+                voteASI.textContent = `👥 ${votes.counts['ASI'] || 0}`;
+            } else {
+                liveCountEl.classList.add('hidden');
+                voteLLM.classList.add('hidden');
+                voteASI.classList.add('hidden');
+            }
+
+            // Подсветка выбранного варианта студента
+            const btnLLM = document.getElementById('blitz-btn-LLM');
+            const btnASI = document.getElementById('blitz-btn-ASI');
+            btnLLM.classList.toggle('ring-2', isStudent && studentVote === 'LLM');
+            btnLLM.classList.toggle('ring-indigo-400', isStudent && studentVote === 'LLM');
+            btnASI.classList.toggle('ring-2', isStudent && studentVote === 'ASI');
+            btnASI.classList.toggle('ring-cyan-400', isStudent && studentVote === 'ASI');
+
+            const waitBox = document.getElementById('blitz-student-wait');
+            const fb = document.getElementById('blitz-feedback');
+            const btns = document.getElementById('blitz-buttons');
+
+            if (state.blitzAnswered) {
+                waitBox.classList.add('hidden');
+                btns.classList.add('opacity-50', 'pointer-events-none');
+                const studentCorrect = isStudent ? (studentVote === item.answer) : true;
+                fb.className = `mt-6 p-5 rounded-2xl border fade-in ${
+                    (!isStudent || studentCorrect)
+                        ? 'bg-emerald-950/40 border-emerald-500/40'
+                        : 'bg-rose-950/40 border-rose-500/40'
+                }`;
+                const resBadge = document.getElementById('blitz-result-badge');
+                if (isStudent) {
+                    resBadge.textContent = !studentVote
+                        ? '⏱️ Вы не успели ответить'
+                        : studentCorrect ? '✅ Вы ответили верно! (+10 б.)' : '❌ Ваш ответ не совпал';
+                    resBadge.className = `text-sm font-bold ${studentCorrect ? 'text-emerald-400' : 'text-rose-400'}`;
+                }
+                document.getElementById('blitz-code-badge').textContent = item.code;
+                document.getElementById('blitz-explanation').textContent = item.explain;
+            } else {
+                fb.classList.add('hidden');
+                btns.classList.remove('opacity-50', 'pointer-events-none');
+                if (isStudent && studentVote) {
+                    waitBox.classList.remove('hidden');
+                } else {
+                    waitBox.classList.add('hidden');
+                }
+            }
+
+            if (!skipSync && isLiveHost && window.LiveSession) {
+                window.LiveSession.syncRoomState();
+            }
+        }
+
+        function answerBlitz(choice) {
+            if (state.blitzAnswered) return;
+
+            // В режиме студента только отправляем голос
+            if (state.role === 'student') {
+                const key = `blitz_${state.blitzIndex}`;
+                state.playerVotes[key] = choice;
+                if (window.LiveSession) window.LiveSession.submitVote(key, choice);
+                renderBlitz(true);
+                return;
+            }
+
+            state.blitzAnswered = true;
+
+            const item = BLITZ_QUESTIONS[state.blitzIndex];
+            const isCorrect = choice === item.answer;
+
+            if (isCorrect) {
+                state.blitzScore += 1;
+                state.blitzStreak += 1;
+            } else {
+                state.blitzStreak = 0;
+            }
+
+            document.getElementById('blitz-score').textContent = state.blitzScore;
+            document.getElementById('blitz-streak').textContent = `${state.blitzStreak} 🔥`;
+            document.getElementById('blitz-buttons').classList.add('opacity-50', 'pointer-events-none');
+
+            const fb = document.getElementById('blitz-feedback');
+            fb.className = `mt-6 p-5 rounded-2xl border fade-in ${
+                isCorrect
+                    ? 'bg-emerald-950/40 border-emerald-500/40'
+                    : 'bg-rose-950/40 border-rose-500/40'
+            }`;
+
+            const resBadge = document.getElementById('blitz-result-badge');
+            resBadge.textContent = isCorrect ? '✅ Верно!' : '❌ Ошибка';
+            resBadge.className = `text-sm font-bold ${isCorrect ? 'text-emerald-400' : 'text-rose-400'}`;
+
+            document.getElementById('blitz-code-badge').textContent = item.code;
+            document.getElementById('blitz-explanation').textContent = item.explain;
+
+            if (state.role === 'host' && state.roomCode && window.LiveSession) {
+                window.LiveSession.syncRoomState();
+            }
+        }
+
+        function nextBlitz() {
+            if (state.role === 'student') return;
+            state.blitzIndex += 1;
+            state.blitzAnswered = false;
+            renderBlitz();
+        }
+
+        function restartBlitz() {
+            if (state.role === 'student') return;
+            state.blitzIndex = 0;
+            state.blitzScore = 0;
+            state.blitzStreak = 0;
+            state.blitzAnswered = false;
+            renderBlitz();
+        }
+
+        /* =====================================================================
+           10. ЛОГИКА РЕЖИМА 4: СПРАВОЧНИК OWASP
+           ===================================================================== */
+        function setGuideFilter(filter) {
+            state.guideFilter = filter;
+            document.querySelectorAll('.guide-filter-btn').forEach(btn => {
+                btn.classList.remove('bg-indigo-600', 'text-white');
+                btn.classList.add('text-slate-400', 'hover:text-white');
+            });
+            const active = document.getElementById(`filter-${filter}`);
+            if (active) {
+                active.classList.remove('text-slate-400', 'hover:text-white');
+                active.classList.add('bg-indigo-600', 'text-white');
+            }
+            renderGuide();
+        }
+
+        function renderGuide() {
+            const query = (document.getElementById('guide-search').value || '').toLowerCase().trim();
+            const filtered = OWASP_CATALOG.filter(item => {
+                const matchType = state.guideFilter === 'ALL' || item.type === state.guideFilter;
+                const matchQuery = !query ||
+                    item.code.toLowerCase().includes(query) ||
+                    item.title.toLowerCase().includes(query) ||
+                    item.en.toLowerCase().includes(query) ||
+                    item.risk.toLowerCase().includes(query);
+                return matchType && matchQuery;
+            });
+
+            const grid = document.getElementById('guide-grid');
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-500">Ничего не найдено по запросу «${escapeHtml(query)}».</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(item => {
+                const isLLM = item.type === 'LLM';
+                const badgeCls = isLLM
+                    ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
+                    : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30';
+                return `
+                    <article class="bg-slate-900 border border-slate-800 rounded-2xl p-5 hover:border-slate-700 transition flex flex-col justify-between gap-3">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg border ${badgeCls}">${item.code}</span>
+                                <span class="text-xs text-slate-500 font-medium">${item.en}</span>
+                            </div>
+                            <h3 class="text-base font-bold text-white mb-1.5">${item.title}</h3>
+                            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${item.risk}</p>
+                        </div>
+                        <div class="pt-3 border-t border-slate-800/80 text-xs text-emerald-300/90">
+                            <span class="font-semibold text-emerald-400">Проверка:</span> ${item.criterion}
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        /* Вспомогательная функция экранирования HTML */
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        /* =====================================================================
+           11. УПРАВЛЕНИЕ МОДАЛКАМИ QR / ВХОДА И РЕЖИМОМ СТУДЕНТА
+           ===================================================================== */
+        function openQrModal() {
+            document.getElementById('qr-modal').classList.remove('hidden');
+            if (state.roomCode) {
+                document.getElementById('qr-start-state').classList.add('hidden');
+                document.getElementById('qr-active-state').classList.remove('hidden');
+                renderQrCode(state.roomCode);
+            } else {
+                document.getElementById('qr-start-state').classList.remove('hidden');
+                document.getElementById('qr-active-state').classList.add('hidden');
+            }
+        }
+
+        function closeQrModal() {
+            document.getElementById('qr-modal').classList.add('hidden');
+        }
+
+        function openJoinModal(prefillCode = '') {
+            document.getElementById('join-modal').classList.remove('hidden');
+            document.getElementById('join-error-msg').classList.add('hidden');
+            if (prefillCode) {
+                document.getElementById('join-room-code').value = prefillCode;
+            }
+        }
+
+        function closeJoinModal() {
+            document.getElementById('join-modal').classList.add('hidden');
+        }
+
+        function getRoomShareUrl(code) {
+            const baseUrl = window.location.href.split('?')[0].split('#')[0];
+            return `${baseUrl}?room=${encodeURIComponent(code)}`;
+        }
+
+        function renderQrCode(code) {
+            document.getElementById('qr-room-code-display').textContent = code;
+            const container = document.getElementById('qr-code-container');
+            container.innerHTML = '';
+            const url = getRoomShareUrl(code);
+            if (typeof QRCode !== 'undefined') {
+                new QRCode(container, {
+                    text: url,
+                    width: 176,
+                    height: 176,
+                    colorDark: '#0f172a',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            } else {
+                container.innerHTML = `<div class="text-xs text-slate-600 p-2 text-center">Код комнаты:<br><strong class="text-xl">${code}</strong></div>`;
+            }
+        }
+
+        function copyRoomLink() {
+            if (!state.roomCode) return;
+            const url = getRoomShareUrl(state.roomCode);
+            const tempInput = document.createElement('input');
+            tempInput.value = url;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast('Ссылка для студентов скопирована!', 'success');
+            } catch (e) {
+                showToast(`Код комнаты: ${state.roomCode}`, 'info');
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        async function startHostSession() {
+            if (!window.LiveSession) {
+                showToast('Модуль синхронизации ещё загружается...', 'error');
+                return;
+            }
+            const btn = document.getElementById('btn-create-room');
+            btn.disabled = true;
+            btn.textContent = 'Создание комнаты...';
+            try {
+                const code = await window.LiveSession.createRoom();
+                state.role = 'host';
+                state.roomCode = code;
+                document.getElementById('qr-start-state').classList.add('hidden');
+                document.getElementById('qr-active-state').classList.remove('hidden');
+                renderQrCode(code);
+                renderLivePlayersUI();
+                showToast(`Комната #${code} создана!`, 'success');
+            } catch (err) {
+                showToast(err.message || 'Не удалось создать комнату', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Создать комнату и показать QR-код';
+            }
+        }
+
+        async function endHostSession() {
+            if (window.LiveSession) {
+                await window.LiveSession.closeRoom();
+            }
+            state.roomCode = null;
+            state.livePlayers = [];
+            renderLivePlayersUI();
+            loadCase(state.currentCaseIndex, true);
+            renderBlitz(true);
+            closeQrModal();
+            showToast('Живая сессия завершена', 'info');
+        }
+
+        async function joinAsStudent() {
+            const codeInput = document.getElementById('join-room-code').value.trim().toUpperCase();
+            const nameInput = document.getElementById('join-player-name').value.trim();
+            const errBox = document.getElementById('join-error-msg');
+            errBox.classList.add('hidden');
+
+            if (!codeInput || codeInput.length < 4) {
+                errBox.textContent = 'Введите корректный код комнаты с экрана ведущего.';
+                errBox.classList.remove('hidden');
+                return;
+            }
+            if (!nameInput) {
+                errBox.textContent = 'Пожалуйста, укажите ваше имя.';
+                errBox.classList.remove('hidden');
+                return;
+            }
+            if (!window.LiveSession) {
+                errBox.textContent = 'Модуль онлайн-синхронизации ещё загружается. Попробуйте через секунду.';
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            const btn = document.getElementById('btn-join-submit');
+            btn.disabled = true;
+            btn.textContent = 'Подключение...';
+            try {
+                await window.LiveSession.joinRoom(codeInput, nameInput);
+                state.role = 'student';
+                state.roomCode = codeInput;
+                state.playerName = nameInput;
+                state.playerScore = 0;
+                state.playerVotes = {};
+                state.awardedKeys = {};
+
+                // Активируем режим только для чтения / ответов
+                document.body.classList.add('student-mode');
+                document.getElementById('student-status-bar').classList.remove('hidden');
+                document.getElementById('student-bar-name').textContent = nameInput;
+                document.getElementById('student-bar-room').textContent = `Комната #${codeInput}`;
+                document.getElementById('student-bar-score').textContent = '0';
+                closeJoinModal();
+                showToast(`Вы подключились к комнате #${codeInput}`, 'success');
+            } catch (err) {
+                errBox.textContent = err.message || 'Комната не найдена. Проверьте код.';
+                errBox.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Подключиться к комнате →';
+            }
+        }
+
+        function leaveStudentRoom() {
+            if (window.LiveSession) window.LiveSession.leaveRoom();
+            state.role = 'host';
+            state.roomCode = null;
+            state.playerVotes = {};
+            state.awardedKeys = {};
+            document.body.classList.remove('student-mode');
+            document.getElementById('student-status-bar').classList.add('hidden');
+            switchTab('detective', true);
+            loadCase(0, true);
+            renderAuditDiagram();
+            renderBlitz(true);
+            showToast('Вы вышли из комнаты', 'info');
+        }
+
+        /* Применение состояния от ведущего на экране студента + автоматическое начисление баллов */
+        function applyHostRoomState(roomData) {
+            if (state.role !== 'student') return;
+
+            let scoreChanged = false;
+            const awardIfCorrect = (voteKey, correctValue, pts) => {
+                if (!state.awardedKeys[voteKey] && state.playerVotes[voteKey] === correctValue) {
+                    state.awardedKeys[voteKey] = true;
+                    state.playerScore += pts;
+                    scoreChanged = true;
+                    showToast(`+${pts} баллов за правильный ответ!`, 'success');
+                }
+            };
+
+            // Синхронизируем решённые кейсы и начисляем баллы
+            state.solvedCases = roomData.solvedCases || {};
+            DETECTIVE_CASES.forEach(c => {
+                const prog = state.solvedCases[c.id];
+                if (prog && prog.step1Done) awardIfCorrect(`det_${c.id}_s1`, c.correctStep1, 10);
+                if (prog && prog.step2Done) awardIfCorrect(`det_${c.id}_s2`, c.correctStep2, 15);
+            });
+
+            // Синхронизируем аудит и начисляем баллы
+            state.patchedNodes = roomData.patchedNodes || {};
+            AUDIT_NODES.forEach(n => {
+                if (state.patchedNodes[n.id]) awardIfCorrect(`audit_${n.id}`, n.correct, 15);
+            });
+
+            // Синхронизируем блиц и начисляем баллы
+            state.blitzIndex = roomData.blitzIndex || 0;
+            state.blitzAnswered = !!roomData.blitzAnswered;
+            if (state.blitzAnswered && BLITZ_QUESTIONS[state.blitzIndex]) {
+                const q = BLITZ_QUESTIONS[state.blitzIndex];
+                awardIfCorrect(`blitz_${state.blitzIndex}`, q.answer, 10);
+            }
+
+            if (scoreChanged) {
+                document.getElementById('student-bar-score').textContent = state.playerScore;
+                if (window.LiveSession) window.LiveSession.updateStudentScore(state.playerScore);
+            }
+
+            // Переключаем экран студента ровно туда, где сейчас ведущий
+            switchTab(roomData.activeTab || 'detective', true);
+            loadCase(roomData.currentCaseIndex || 0, true);
+            if (roomData.selectedAuditNodeId) {
+                selectAuditNode(roomData.selectedAuditNodeId, true);
+            } else {
+                state.selectedAuditNodeId = null;
+                renderAuditDiagram();
+                document.getElementById('audit-inspector-empty').classList.remove('hidden');
+                document.getElementById('audit-inspector-content').classList.add('hidden');
+            }
+            renderBlitz(true);
+        }
+
+        /* =====================================================================
+           12. ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ СТРАНИЦЫ
+           ===================================================================== */
+        window.onload = function () {
+            try {
+                switchTab('detective', true);
+                renderTeams();
+                loadCase(0, true);
+                renderAuditDiagram();
+                renderBlitz(true);
+                setGuideFilter('ALL');
+
+                // Если студент перешёл по QR-коду (?room=XXXX), сразу открываем окно входа
+                const params = new URLSearchParams(window.location.search);
+                const roomFromUrl = params.get('room');
+                if (roomFromUrl) {
+                    openJoinModal(roomFromUrl.toUpperCase());
+                }
+            } catch (err) {
+                console.error('Ошибка инициализации приложения:', err);
+            }
+        };
+    </script>
+
+    <!-- ==================== МОДУЛЬ СИНХРОНИЗАЦИИ (PEERJS / WEBRTC) ==================== -->
+    <script>
+        (function () {
+            const ROOM_PREFIX = 'owasp-ai-lab-room-';
+            let peer = null;
+            let hostConns = {};   // { peerId: DataConnection } — соединения студентов на стороне ведущего
+            let playersMap = {};  // { peerId: { name, score, votes } }
+            let studentConn = null;
+
+            function getCurrentHostPayload() {
+                return {
+                    activeTab: state.activeTab,
+                    currentCaseIndex: state.currentCaseIndex,
+                    solvedCases: state.solvedCases,
+                    selectedAuditNodeId: state.selectedAuditNodeId,
+                    patchedNodes: state.patchedNodes,
+                    blitzIndex: state.blitzIndex,
+                    blitzAnswered: state.blitzAnswered
+                };
+            }
+
+            function broadcastPlayersUpdate() {
+                state.livePlayers = Object.values(playersMap);
+                renderLivePlayersUI();
+            }
+
+            function cleanupPeer() {
+                Object.values(hostConns).forEach(conn => {
+                    try { conn.close(); } catch (e) {}
+                });
+                hostConns = {};
+                playersMap = {};
+                if (studentConn) {
+                    try { studentConn.close(); } catch (e) {}
+                    studentConn = null;
+                }
+                if (peer) {
+                    try { peer.destroy(); } catch (e) {}
+                    peer = null;
+                }
+            }
+
+            window.LiveSession = {
+                createRoom() {
+                    return new Promise((resolve, reject) => {
+                        if (typeof Peer === 'undefined') {
+                            reject(new Error('Библиотека PeerJS не загрузилась. Проверьте подключение к интернету.'));
+                            return;
+                        }
+                        cleanupPeer();
+
+                        const code = String(Math.floor(1000 + Math.random() * 9000));
+                        const peerId = ROOM_PREFIX + code;
+                        let settled = false;
+
+                        try {
+                            peer = new Peer(peerId, { debug: 1 });
+                        } catch (err) {
+                            reject(new Error('Не удалось инициализировать WebRTC-соединение.'));
+                            return;
+                        }
+
+                        const timeout = setTimeout(() => {
+                            if (!settled) {
+                                settled = true;
+                                cleanupPeer();
+                                reject(new Error('Превышено время ожидания сервера PeerJS. Попробуйте ещё раз.'));
+                            }
+                        }, 10000);
+
+                        peer.on('open', () => {
+                            if (settled) return;
+                            settled = true;
+                            clearTimeout(timeout);
+                            resolve(code);
+                        });
+
+                        peer.on('connection', (conn) => {
+                            hostConns[conn.peer] = conn;
+
+                            conn.on('data', (msg) => {
+                                if (!msg || typeof msg !== 'object') return;
+
+                                if (msg.type === 'join') {
+                                    playersMap[conn.peer] = {
+                                        userId: conn.peer,
+                                        name: String(msg.name || 'Студент').slice(0, 24),
+                                        score: 0,
+                                        votes: {}
+                                    };
+                                    broadcastPlayersUpdate();
+                                    // Отправляем новому студенту актуальный экран ведущего
+                                    conn.send({ type: 'state', data: getCurrentHostPayload() });
+                                } else if (msg.type === 'vote' && playersMap[conn.peer]) {
+                                    playersMap[conn.peer].votes[msg.key] = msg.choice;
+                                    broadcastPlayersUpdate();
+                                } else if (msg.type === 'score' && playersMap[conn.peer]) {
+                                    playersMap[conn.peer].score = Number(msg.score) || 0;
+                                    broadcastPlayersUpdate();
+                                }
+                            });
+
+                            conn.on('close', () => {
+                                delete hostConns[conn.peer];
+                            });
+                        });
+
+                        peer.on('error', (err) => {
+                            if (!settled) {
+                                settled = true;
+                                clearTimeout(timeout);
+                                cleanupPeer();
+                                reject(new Error('Ошибка создания комнаты: ' + (err.type || err.message)));
+                            }
+                        });
+                    });
+                },
+
+                syncRoomState() {
+                    if (state.role !== 'host' || !state.roomCode) return;
+                    const payload = { type: 'state', data: getCurrentHostPayload() };
+                    Object.values(hostConns).forEach(conn => {
+                        if (conn && conn.open) {
+                            try { conn.send(payload); } catch (e) {}
+                        }
+                    });
+                },
+
+                async closeRoom() {
+                    Object.values(hostConns).forEach(conn => {
+                        if (conn && conn.open) {
+                            try { conn.send({ type: 'close' }); } catch (e) {}
+                        }
+                    });
+                    cleanupPeer();
+                },
+
+                joinRoom(code, playerName) {
+                    return new Promise((resolve, reject) => {
+                        if (typeof Peer === 'undefined') {
+                            reject(new Error('Библиотека PeerJS не загрузилась. Проверьте подключение к интернету.'));
+                            return;
+                        }
+                        cleanupPeer();
+
+                        let settled = false;
+                        const targetPeerId = ROOM_PREFIX + String(code).trim();
+
+                        try {
+                            peer = new Peer({ debug: 1 });
+                        } catch (err) {
+                            reject(new Error('Не удалось инициализировать подключение.'));
+                            return;
+                        }
+
+                        const timeout = setTimeout(() => {
+                            if (!settled) {
+                                settled = true;
+                                cleanupPeer();
+                                reject(new Error(`Комната #${code} не отвечает. Проверьте код на экране преподавателя.`));
+                            }
+                        }, 10000);
+
+                        peer.on('open', () => {
+                            studentConn = peer.connect(targetPeerId, { reliable: true });
+
+                            studentConn.on('open', () => {
+                                if (settled) return;
+                                settled = true;
+                                clearTimeout(timeout);
+                                studentConn.send({ type: 'join', name: playerName });
+                                resolve();
+                            });
+
+                            studentConn.on('data', (msg) => {
+                                if (!msg || typeof msg !== 'object') return;
+                                if (msg.type === 'state' && msg.data) {
+                                    applyHostRoomState(msg.data);
+                                } else if (msg.type === 'close') {
+                                    showToast('Ведущий завершил живую сессию', 'info');
+                                    leaveStudentRoom();
+                                }
+                            });
+
+                            studentConn.on('close', () => {
+                                if (state.role === 'student') {
+                                    showToast('Соединение с ведущим прервано', 'info');
+                                }
+                            });
+
+                            studentConn.on('error', () => {
+                                if (!settled) {
+                                    settled = true;
+                                    clearTimeout(timeout);
+                                    cleanupPeer();
+                                    reject(new Error(`Не удалось подключиться к комнате #${code}.`));
+                                }
+                            });
+                        });
+
+                        peer.on('error', (err) => {
+                            if (!settled) {
+                                settled = true;
+                                clearTimeout(timeout);
+                                cleanupPeer();
+                                const msg = err.type === 'peer-unavailable'
+                                    ? `Комната #${code} не найдена. Проверьте 4-значный код.`
+                                    : 'Ошибка подключения: ' + (err.type || err.message);
+                                reject(new Error(msg));
+                            }
+                        });
+                    });
+                },
+
+                submitVote(voteKey, choice) {
+                    if (studentConn && studentConn.open && state.role === 'student') {
+                        try {
+                            studentConn.send({ type: 'vote', key: voteKey, choice });
+                        } catch (e) {}
+                    }
+                },
+
+                updateStudentScore(newScore) {
+                    if (studentConn && studentConn.open && state.role === 'student') {
+                        try {
+                            studentConn.send({ type: 'score', score: newScore });
+                        } catch (e) {}
+                    }
+                },
+
+                leaveRoom() {
+                    cleanupPeer();
+                }
+            };
+        })();
+    </script>
+</body>
+</html>
